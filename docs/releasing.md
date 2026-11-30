@@ -28,6 +28,8 @@ The cask's `uninstall quit:` makes `brew upgrade` quit a running Thermals and re
 
 CI builds with the default Xcode on the `macos-26` image (printed at the top of the build step), which is older than the Xcode used locally (27.x). The workflow pins `actions/checkout` to a commit and verifies the SHA-256 of XcodeGen 2.46.0 before running it. Review both pins when updating those tools. Code that compiles locally can fail only in CI. The first 0.1.0 run on `macos-15` (Xcode 16.4) timed out type-checking one long expression in `PreviewMonitors.swift`. Long literal-heavy expressions should be split into typed `let`s.
 
+The build compiles `Thermals/Updraft/Updraft.metal`, which needs Xcode's Metal Toolchain component. The `macos-26` image has it installed, although its README does not list it, so the test and release workflows print `xcodebuild -showComponent MetalToolchain` beside the Xcode version. If an image stops shipping it, the build fails with `cannot execute tool 'metal' due to missing Metal Toolchain`; add `xcodebuild -downloadComponent MetalToolchain` before the build step.
+
 ## Credentials
 
 The workflow's secrets live in the `release` environment, which accepts deployments only from `main`. Keep original credentials, recovery instructions, ownership and expiry records in the maintainer's private credential store, not in this repository. To rotate the certificate, notary key and tap token, run `scripts/set-release-secrets.sh <DeveloperID.p12> <AuthKey_KEYID.p8>` in a terminal. It validates the certificate password and notary key before setting them.

@@ -13,12 +13,15 @@ Use an Apple Silicon Mac with macOS 14 or later, full Xcode selected with `xcode
 ```sh
 brew install xcodegen
 xcodebuild -version
+xcodebuild -showComponent MetalToolchain
 xcodegen --version
 xcodegen generate
 xcodebuild -project Thermals.xcodeproj -scheme Thermals \
   -destination 'platform=macOS' -derivedDataPath build test
 scripts/check-licenses.sh build/Build/Products/Debug/Thermals.app
 ```
+
+The popover's shader source, `Thermals/Updraft/Updraft.metal`, needs Xcode's Metal Toolchain, a separate component that a fresh Xcode may not have. `xcodebuild -showComponent MetalToolchain` reports whether it is installed, and `xcodebuild -downloadComponent MetalToolchain` installs it without sudo. Without it the build stops with `cannot execute tool 'metal' due to missing Metal Toolchain`.
 
 Homebrew installs its current XcodeGen version; use 2.46.0 when reproducing CI. The [native workflow](./.github/workflows/test.yml) shows the pinned download and checksum. Package resolution downloads the public Sparkle artifact. Debug builds use ad-hoc signing and disable update checks. No Apple Developer membership, release certificate, notary key, tap token or Sparkle private key is needed.
 

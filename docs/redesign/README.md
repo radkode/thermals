@@ -35,6 +35,34 @@ Each board shows its reading as the physical thing it is. A near-black field car
 
 SwiftUI shader effects, at 30 frames per second while the popover is visible and none otherwise. The evidence, the cost measurements and the pitfalls are in [shader-feasibility.md](./shader-feasibility.md).
 
+## Where the build stands
+
+The redesign lands on `main` slice by slice behind a hidden default, and the last slice flips it ([#90](https://github.com/radkode/thermals/issues/90)). Until then the shipped popover is the split-flap board and its snapshots do not change.
+
+- **Switching it on.** `defaults write com.radkode.thermals updraftPopover -bool true` and relaunch; `defaults delete com.radkode.thermals updraftPopover` goes back. Launching with `-updraftPopover YES` does the same for one run without saving anything.
+- **What is built.** The foundation ([#99](https://github.com/radkode/thermals/issues/99)): tokens, the field host, calm zones, the shader source with the HEAT plume, and the shell. With the default on, the new shell and field surround the split-flap boards and Settings, which their own slices replace.
+- **What stands in.** The plume rises from five fixed points on the footer rule until the HEAT board marks its process rows as sources. CPU, RAM and Settings sit on the bare ground until their figures exist.
+
+Everything lives in `Thermals/Updraft/`:
+
+| File | What it holds |
+| --- | --- |
+| `Updraft.swift` | Tokens: the ground, ink opacities, the heat, volt and water ramps, pressure inks, the type scale and the field's constants. `UpdraftTests.tokensMatchTheSpec` reads `updraft.html` and fails when the two disagree. |
+| `Updraft.metal` | The shader source. Shared helpers first (noise, `ramp`, `calm`, `finish`), then one stitchable function per figure. |
+| `FieldHost.swift` | `fieldBackground(_:mode:visible:)` draws a figure behind a view, with the clock, Reduce Motion, snapshot and stale handling in one place. |
+| `FieldMarks.swift` | `calm(_:)` and `fieldSource(weight:)`, which tell the field where text sits and where a figure rises from. |
+| `UpdraftShell.swift` | Tabs, the Settings toggle, the update row's slot and the footer. |
+
+Rules for the slices that follow:
+
+- **Color text with `ink(_:)`, never `foregroundStyle`.** That is what lets a test hide the text, read the bare field behind each frame and measure contrast the way the prototype's audit does. Pass `\.inkAudit` to collect the frames.
+- **Mark text with `calm(_:)`.** Views sharing a `CalmZone` are covered by one rectangle, and the shader reads at most 14.
+- **Ramps reach the shader as arguments.** `ramp` takes any `Updraft.Ramp`, so a color is written once, in the tokens.
+- **The field clock only runs while a visible field is drawing.** It carries each figure's speed, so a change in vigor changes how fast the field moves without making it jump, and the value stays small enough for a shader float.
+- **Level comes from `HeatLevel`.** The plume takes the same band position as the text and the menu bar. The prototype's linear 20 to 110 degree scale was a sample-data shortcut.
+- **The field's heat ramp is the spec's.** It shares `HeatLevel`'s six positions with the menu bar's ramp in `Board` and differs from it at the two hottest stops, where the spec is a deeper orange and red.
+- **Snapshots hold field time 47,** the spec's `?freeze=47`, and Reduce Motion holds 14. Byte comparisons start from `UpdraftTests.settled`; see the third-render note in [shader-feasibility.md](./shader-feasibility.md).
+
 ## What it needs from the model
 
 - The process list while HEAT is open. Today it is sampled only while CPU is open.

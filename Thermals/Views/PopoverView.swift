@@ -16,6 +16,7 @@ struct PopoverView: View {
     var previewLoginPending = false
     var previewNotification: NotificationAccess = .allowed
     var previewAlerts = HeatAlertsSetting.on
+    var previewUpdraft = false
     var previewHeight: CGFloat = 768
     var previewDate: Date = PreviewMonitors.referenceDate
 
@@ -23,6 +24,7 @@ struct PopoverView: View {
     @AppStorage("menuBarItem") private var menuBarItem = MenuBarItem.temperature
     @AppStorage("temperatureUnit") private var temperatureUnit = TemperatureUnit.system
     @AppStorage(HeatAlerts.settingKey) private var heatAlerts = HeatAlertsSetting.on
+    @AppStorage(Updraft.defaultsKey) private var updraftEnabled = false
     @State private var launchStatus = SMAppService.Status.notRegistered
     @State private var loginError = false
     @State private var showsSettings = false
@@ -36,6 +38,7 @@ struct PopoverView: View {
     private var settingsOpen: Bool { preview ? previewSettings : showsSettings }
     private var alerts: HeatAlertsSetting { preview ? previewAlerts : heatAlerts }
     private var notification: NotificationAccess { preview ? previewNotification : notificationAccess }
+    private var updraft: Bool { preview ? previewUpdraft : updraftEnabled }
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
@@ -50,7 +53,7 @@ struct PopoverView: View {
             .frame(width: Board.popoverWidth)
             .frame(maxHeight: height)
             .fixedSize(horizontal: false, vertical: true)
-            .background(Board.steelFrame)
+            .modifier(Ground(field: updraft ? (figure, fieldMode(at: now), panelIsVisible) : nil))
             .environment(\.colorScheme, .dark)
             .environment(\.temperatureUnit, pinnedUnit ?? temperatureUnit)
             .environment(\.readingDate, now)
@@ -75,14 +78,43 @@ struct PopoverView: View {
         }
     }
 
-    private func shell(at now: Date, @ViewBuilder content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            FlapTabs(selection: Binding(get: { board }, set: { storedBoard = $0; showsSettings = false }), shortcuts: true, noun: "board")
-            content()
-            if let version = updater?.available { updateRow(version) }
-            footer(at: now)
+    @ViewBuilder private func shell(at now: Date, @ViewBuilder content: () -> some View) -> some View {
+        let selection = Binding(get: { board }, set: { storedBoard = $0; showsSettings = false })
+        if updraft {
+            UpdraftShell(board: selection, settingsOpen: settingsOpen, toggleSettings: { showsSettings.toggle() },
+                         freshness: settingsOpen ? "⌘, Settings" : Updraft.freshness(readingState, board: board, at: now, interval: monitor.rate.seconds)) {
+                content()
+            } updateRow: {
+                if let version = updater?.available { updateRow(version) }
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 14) {
+                FlapTabs(selection: selection, shortcuts: true, noun: "board")
+                content()
+                if let version = updater?.available { updateRow(version) }
+                footer(at: now)
+            }
+            .padding(14)
         }
-        .padding(14)
+    }
+
+    /// HEAT has the only figure so far; CPU, RAM and Settings stay on the bare ground.
+    private var figure: FieldFigure {
+        guard board == .heat, !settingsOpen, let celsius = monitor.cpuTemperature else { return .none }
+        return .heat(HeatLevel(celsius: celsius))
+    }
+
+    private func fieldMode(at now: Date) -> FieldMode {
+        guard readingState.sampledAt != nil else { return .off }
+        return readingState.isStale(at: now, interval: monitor.rate.seconds) ? .held : .live
+    }
+
+    private var readingState: ReadingState {
+        switch board {
+        case .heat: monitor.temperatureState
+        case .cpu: monitor.cpuState
+        case .ram: monitor.memoryState
+        }
     }
 
     private var viewport: some View {
@@ -219,11 +251,7 @@ struct PopoverView: View {
 
     private func freshness(at now: Date) -> String {
         if settingsOpen { return "⌘, SETTINGS" }
-        let state = switch board {
-        case .heat: monitor.temperatureState
-        case .cpu: monitor.cpuState
-        case .ram: monitor.memoryState
-        }
+        let state = readingState
         guard let date = state.sampledAt else { return state == .loading ? "WAITING" : "UNAVAILABLE" }
         let age = max(0, Int(now.timeIntervalSince(date)))
         return state.isStale(at: now, interval: monitor.rate.seconds) ? "STALE \(age)S" : "READ \(age)S AGO"
@@ -243,6 +271,18 @@ struct PopoverView: View {
         monitor.samplesProcesses = board == .cpu
         monitor.samplesHeatActivity = board == .heat
         monitor.samplesAppMemory = board == .ram
+    }
+}
+
+private struct Ground: ViewModifier {
+    let field: (figure: FieldFigure, mode: FieldMode, visible: Bool)?
+
+    func body(content: Content) -> some View {
+        if let field {
+            content.fieldBackground(field.figure, mode: field.mode, visible: field.visible)
+        } else {
+            content.background(Board.steelFrame)
+        }
     }
 }
 
