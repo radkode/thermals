@@ -10,7 +10,7 @@ The [2026-10-28 feature assessment](./docs/feature-options-2026-10-28.md) distin
 
 The [website performance investigation](./docs/website-performance.md) records rendering constraints, measurements and browser regression checks for `site/`. The [website parity contract](./docs/website-parity.md) maps sample-board semantics to the released app and documents its regression checks.
 
-The [Updraft popover redesign](./docs/redesign/README.md) records the direction accepted on 2026-11-29, its interactive visual spec and the rules the build keeps. DESIGN.md describes the shipped split-flap board until that work lands ([#90](https://github.com/radkode/thermals/issues/90)).
+The [Updraft popover redesign](./docs/redesign/README.md) records the direction accepted on 2026-11-29, its interactive visual spec and the rules the build keeps. DESIGN.md describes the shipped split-flap board until that work lands ([#90](https://github.com/radkode/thermals/issues/90)). The redesign is built in `Thermals/Updraft/` behind a hidden default; the same document maps the pieces and the rules for building on them.
 
 The [2026-10-29 open-source readiness assessment](./docs/open-source-readiness-2026-10-29.md) records licensing, disclosure, contributor, security and release findings, scan coverage and the remaining publication decisions.
 

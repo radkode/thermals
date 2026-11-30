@@ -18,6 +18,7 @@ Thermals is [MIT licensed](./LICENSE); Sparkle and Barlow retain their [third-pa
 
 ```bash
 brew install xcodegen          # once
+xcodebuild -downloadComponent MetalToolchain   # once, if `xcodebuild -showComponent MetalToolchain` says it is missing
 xcodegen generate              # regenerates Thermals.xcodeproj from project.yml
 open Thermals.xcodeproj        # then Run, or:
 xcodebuild -project Thermals.xcodeproj -scheme Thermals -destination 'platform=macOS' -derivedDataPath build test
@@ -92,7 +93,7 @@ The popover can't be captured with scripted clicks, so an opt-in test renders it
 TEST_RUNNER_SNAPSHOT_DIR=$PWD/.impeccable/shots xcodebuild -project Thermals.xcodeproj -scheme Thermals -destination 'platform=macOS' -derivedDataPath build test
 ```
 
-`PopoverSnapshotTests` writes normal HEAT/CPU/RAM, unavailable and stale sources, Fahrenheit, update, login failure/pending, notification authorization with alerts on and off, compact-height, 48-core, long-name, low-temperature/critical-pressure and high-RAM/normal-pressure states. Time, preferences, permissions and sample values are pinned. It also renders each complete board at 356pt to check the width remaining with persistent scrollbars. CPU fixture totals match their cores and process estimates. Layout regressions compare complete ordinary boards at a laptop ceiling against unconstrained renders, cover all ten app rows on a 900pt desktop, and exercise native hosted resizing and overflow.
+`UpdraftTests` writes `updraft-*.png` for the [redesign](docs/redesign/README.md) behind its hidden default. `PopoverSnapshotTests` writes normal HEAT/CPU/RAM, unavailable and stale sources, Fahrenheit, update, login failure/pending, notification authorization with alerts on and off, compact-height, 48-core, long-name, low-temperature/critical-pressure and high-RAM/normal-pressure states. Time, preferences, permissions and sample values are pinned. It also renders each complete board at 356pt to check the width remaining with persistent scrollbars. CPU fixture totals match their cores and process estimates. Layout regressions compare complete ordinary boards at a laptop ceiling against unconstrained renders, cover all ten app rows on a 900pt desktop, and exercise native hosted resizing and overflow.
 
 Scroll views draw blank in ImageRenderer, so only the overflow snapshot path lays content out unscrolled and clips it to the same viewport. Normal snapshots use the real natural-height branch. These renders prove composition and dimensions, not live scrolling, keyboard or VoiceOver behavior. For exact palette assertions, inspect stored bitmap samples with `getPixel`: `colorAt` returns calibrated RGB, so converting it again to sRGB changes already-rendered values. The native automation timeout is tracked in [ai-toolkit #8](https://github.com/jacekradko/ai-toolkit/issues/8). The app icon is drawn separately by `AppIconTests`; `TEST_RUNNER_ICON_DIR=$PWD/Thermals/Assets.xcassets/AppIcon.appiconset` rewrites its sizes. Swift Charts cannot draw in these offscreen renders, so history uses Canvas.
 

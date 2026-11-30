@@ -32,6 +32,7 @@ jobs:
       - name: Test without release credentials
         run: |
           xcodebuild -version
+          xcodebuild -showComponent MetalToolchain
           xcodegen generate
           xcodebuild -project Thermals.xcodeproj -scheme Thermals -destination 'platform=macOS' -derivedDataPath build test
           scripts/check-licenses.sh build/Build/Products/Debug/Thermals.app

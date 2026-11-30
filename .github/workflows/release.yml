@@ -87,6 +87,7 @@ jobs:
       - name: Install XcodeGen 2.46.0
         run: |
           xcodebuild -version
+          xcodebuild -showComponent MetalToolchain
           curl --fail --location --silent --show-error \
             https://github.com/yonaskolb/XcodeGen/releases/download/2.46.0/xcodegen.zip \
             --output "$RUNNER_TEMP/xcodegen.zip"
