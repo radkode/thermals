@@ -113,7 +113,7 @@ struct PopoverView: View {
 
     /// HEAT has the only figure so far; CPU, RAM and Settings stay on the bare ground.
     private var figure: FieldFigure {
-        guard board == .heat, !settingsOpen, let celsius = monitor.cpuTemperature else { return .none }
+        guard board == .heat, !settingsOpen, monitor.temperatureState.sampledAt != nil, let celsius = monitor.cpuTemperature else { return .none }
         return .heat(HeatLevel(celsius: celsius.rounded()))
     }
 

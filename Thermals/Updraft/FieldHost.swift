@@ -33,8 +33,11 @@ struct FieldShape: Equatable {
             let from = start < sources.count ? Array(sources[start..<start + 4]) : target.sources[start..<start + 3] + [0]
             let to = start < target.sources.count ? Array(target.sources[start..<start + 4]) : sources[start..<start + 3] + [0]
             let next = zip(from, to).map { $0 + ($1 - $0) * Float(fraction) }
-            if start >= target.sources.count, next[3] < 0.005 { break }
             result.sources += next
+        }
+        // Only from the end, so the sources that remain keep their places.
+        while result.sources.count > target.sources.count, result.sources[result.sources.count - 1] < 0.005 {
+            result.sources.removeLast(4)
         }
         return result
     }
@@ -189,6 +192,7 @@ private struct FieldBackground: ViewModifier {
         if visible, case let .heat(level) = figure {
             let target = FieldShape(level: level.position, vigor: figure.vigor, sources: uniforms.sources)
             if snapshotRendering || reducesMotion {
+                let _ = clock.stop()
                 heat(target, uniforms.calm, time: (snapshotRendering ? Updraft.Field.snapshotTime : Updraft.Field.stillTime) * figure.rate)
             } else {
                 TimelineView(.animation(minimumInterval: 1 / Updraft.Field.framesPerSecond, paused: mode != .live)) { context in

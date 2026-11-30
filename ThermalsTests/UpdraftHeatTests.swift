@@ -118,6 +118,21 @@ extension UpdraftTests {
         #expect(clock.advance(to: start.addingTimeInterval(60), toward: cool) == cool, "A reopened field starts at its reading")
     }
 
+    @Test func fadingSourcesDoNotHideBrighterOnes() {
+        let before = FieldShape(level: 0, vigor: 0, sources: [10, 10, 5, 1, 20, 20, 5, 0.004, 30, 30, 5, 0.8])
+        let after = before.eased(toward: FieldShape(level: 0, vigor: 0, sources: [10, 10, 5, 1]), by: 0.1)
+        #expect(after.sources.count == 12, "A source still at 0.72 must not vanish with the faint one before it")
+        #expect(after.sources.suffix(4).prefix(3) == [30, 30, 5])
+    }
+
+    @Test func stillFieldLeavesNothingToEaseFrom() throws {
+        let clock = FieldClock()
+        _ = clock.hold(at: FieldShape(level: 0.1, vigor: 0, sources: []))
+        _ = try render(popover(PreviewMonitors.burning(), .heat, snapshot: false)
+            .environment(\.fieldClock, clock).environment(\.fieldReducesMotion, true))
+        #expect(clock.shape == nil, "Turning Reduce Motion off must start at the current reading")
+    }
+
     @Test func plumeRisesFromTheProcessRows() throws {
         func area(_ processes: [ProcessLoad]) throws -> Double {
             let source = PreviewMonitors.burning()
@@ -215,6 +230,21 @@ extension UpdraftTests {
         #expect(abs(trace.window.lowerBound - min(60 - 22 * 0.27, 80 - 22)) < 1e-9)
         #expect(abs(trace.window.upperBound - (80 + 22 * 0.18)) < 1e-9)
         #expect(HistoryTrace([reading(0, 50)], end: end, span: 22, gap: 15) == nil)
+    }
+
+    @Test func chartDrawsNothingAcrossAGap() throws {
+        let end = PreviewMonitors.referenceDate
+        func chart(missing: Range<Double>) throws -> Double {
+            let values = stride(from: 180.0, through: 0, by: -6).filter { !missing.contains($0) }
+                .map { TimedValue(date: end.addingTimeInterval(-$0), value: 70) }
+            let view = UpdraftHistory(values: values, state: .available(end), name: "Test", ramp: Updraft.heat,
+                                      position: { HeatLevel(celsius: $0).position }, span: 22, range: { _ in "" })
+                .frame(width: 400).background(Updraft.ground.color).environment(\.readingDate, end)
+            // The middle of the gap, 60 to 120 seconds ago, across the full height of the chart.
+            return peakLuminance(try render(view), in: CGRect(x: 180, y: 0, width: 40, height: UpdraftHistory.height))
+        }
+        #expect(try chart(missing: 0..<0) > 0.2, "The line must cross here when nothing is missing")
+        #expect(try chart(missing: 60..<121) < 0.006, "Neither the line nor its fill may cross missing readings")
     }
 
     // MARK: Sampling

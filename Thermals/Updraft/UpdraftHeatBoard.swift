@@ -46,6 +46,7 @@ struct UpdraftHeatBoard: View {
             records.padding(.top, 10)
         }
         .onChange(of: monitor.sessions.last) { _, _ in copied = false }
+        .onChange(of: unit) { _, _ in copied = false }
     }
 
     // MARK: Reading
