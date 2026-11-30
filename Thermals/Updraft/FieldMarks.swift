@@ -24,11 +24,12 @@ struct CalmZone: Hashable {
     static func history(strength: Double) -> CalmZone { CalmZone(id: 5, strength: strength) }
 }
 
-/// What a view tells the field behind it: where text sits, and where a figure rises from.
+/// What a view tells the field behind it: where text sits, and where a figure rises from and ends.
 struct FieldMark {
     enum Kind: Equatable {
         case calm(CalmZone)
         case source(weight: Double)
+        case strike
     }
 
     let kind: Kind
@@ -46,6 +47,9 @@ extension View {
     /// Marks the top edge of this view as a place the figure rises from.
     func fieldSource(weight: Double) -> some View { fieldMark(.source(weight: weight)) }
 
+    /// Marks the top edge of this view as the height where a figure ends.
+    func fieldStrike() -> some View { fieldMark(.strike) }
+
     private func fieldMark(_ kind: FieldMark.Kind) -> some View {
         transformAnchorPreference(key: FieldMarksKey.self, value: .bounds) { $0.append(FieldMark(kind: kind, bounds: $1)) }
     }
@@ -57,6 +61,8 @@ struct FieldUniforms: Equatable {
     var calm: [Float] = []
     /// Center x, height above the field's foot, half width, weight per source.
     var sources: [Float] = []
+    /// Height above the field's foot where a figure ends.
+    var strike: Float = 0
 
     init(marks: [(kind: FieldMark.Kind, frame: CGRect)], height: CGFloat) {
         var zones: [Int: (strength: Double, frame: CGRect)] = [:]
@@ -69,6 +75,8 @@ struct FieldUniforms: Equatable {
             case let .source(weight):
                 guard weight > 0, sources.count < Updraft.Field.maxSources * 4 else { continue }
                 sources += [Float(mark.frame.midX), Float(height - mark.frame.minY), Float(mark.frame.width / 2), Float(weight)]
+            case .strike:
+                strike = Float(height - mark.frame.minY)
             }
         }
         for (_, zone) in zones.sorted(by: { $0.key < $1.key }).prefix(Updraft.Field.maxCalmZones) {

@@ -52,63 +52,23 @@ struct UpdraftHeatBoard: View {
     // MARK: Reading
 
     private var reading: some View {
-        let height = Updraft.TypeSize.hero.rawValue * 0.92
-        return Group {
-            if let celsius, let level {
-                let number = "\(Int(unit.value(celsius).rounded()))"
-                glyphs(number,
-                       digits: InkModifier(ink: stale ? .tertiary : .primary, edged: true),
-                       mark: InkModifier(ink: stale ? .tertiary : Updraft.Ink(rgb: Updraft.heat.rgb(at: level.position)), edged: true))
-                    .compositingGroup()
-                    .shadow(color: Updraft.ground.color.opacity(0.85), radius: 11)
-                    .shadow(color: Updraft.ground.color.opacity(0.6), radius: 17, y: 2)
-                    .background { glyphs(number, digits: EmptyModifier(), mark: EmptyModifier()).glyphEdge() }
-            } else {
-                RoundedRectangle(cornerRadius: 2)
-                    .fill(Updraft.Ink.tertiary.color)
-                    .frame(width: 88, height: 3)
-                    .frame(height: height)
-            }
-        }
-        .calm(.reading)
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(caption), \(celsius.map { Format.degrees($0, unit: unit) } ?? "no reading")")
-    }
-
-    private func glyphs(_ number: String, digits: some ViewModifier, mark: some ViewModifier) -> some View {
-        let size = Updraft.TypeSize.hero.rawValue
-        let markSize = size * 0.42
-        return HStack(alignment: .top, spacing: 0) {
-            Text(number)
-                .font(Updraft.font(.hero, .thin))
-                .tracking(size * -0.035)
-                .modifier(digits)
-                .fixedSize()
-                .frame(height: size * 0.92)
-                .padding(.leading, size * 0.2)
-            Text("°")
-                .font(.system(size: markSize, weight: .light))
-                .modifier(mark)
-                .fixedSize()
-                .frame(height: markSize * 0.92)
-                .padding(.top, markSize * 0.12)
-                .padding(.leading, markSize * 0.04)
-        }
+        UpdraftReading(value: celsius.map { "\(Int(unit.value($0).rounded()))" }, unit: .degrees,
+                       unitColor: Updraft.heat.rgb(at: level?.position ?? 0), stale: stale,
+                       name: caption, spoken: celsius.map { Format.degrees($0, unit: unit) })
     }
 
     /// The four readings that explain the heat stand either side of the column, under the caption.
     private var readings: some View {
         HStack(alignment: .top, spacing: 0) {
             VStack(alignment: .leading, spacing: 4) {
-                stat("Power", monitor.systemPower.map(Updraft.watts))
-                stat("GPU", monitor.gpuPower.map(Updraft.watts))
+                UpdraftStat(name: "Power", value: monitor.systemPower.map(Updraft.watts))
+                UpdraftStat(name: "GPU", value: monitor.gpuPower.map(Updraft.watts))
             }
             .calm(.leading)
             Spacer(minLength: 0)
             VStack(alignment: .trailing, spacing: 4) {
-                stat("Load", monitor.cpuLoad.map(Format.percent))
-                stat("Pressure", monitor.thermalState.boardTitle.capitalized, ink: monitor.thermalState.updraftInk)
+                UpdraftStat(name: "Load", value: monitor.cpuLoad.map(Format.percent))
+                UpdraftStat(name: "Pressure", value: monitor.thermalState.boardTitle.capitalized, ink: monitor.thermalState.updraftInk)
                     .help("Thermal pressure is macOS's assessment, not a temperature limit.")
             }
             .calm(.trailing)
@@ -119,21 +79,9 @@ struct UpdraftHeatBoard: View {
                 .ink(.secondary)
                 .fixedSize()
                 .calm(.caption)
-                .frame(height: 16)
+                .frame(height: UpdraftStat.height)
                 .accessibilityHidden(true)
         }
-    }
-
-    private func stat(_ name: String, _ value: String?, ink: Updraft.Ink = .primary) -> some View {
-        HStack(spacing: 6) {
-            Text(name).ink(.tertiary)
-            Text(value ?? "--").fontWeight(.semibold).ink(ink)
-        }
-        .font(Updraft.font(.body))
-        .fixedSize()
-        .frame(height: 16)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(name), \(value ?? "unavailable")")
     }
 
     private var notice: String? {
@@ -184,11 +132,9 @@ struct UpdraftHeatBoard: View {
     // MARK: Running now
 
     private var running: some View {
-        let running = Updraft.HeatProcesses(monitor.processes, state: monitor.processState, activity: monitor.heatActivity, at: now)
+        let running = Updraft.RunningProcesses(monitor.processes, state: monitor.processState, activity: monitor.heatActivity, at: now)
         return VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Running now").ink(.secondary).calm(.names).accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 8)
+            UpdraftHeading(title: "Running now") {
                 Hover { hovering in
                     Button(action: inspectCPU) {
                         HStack(spacing: 5) {
@@ -202,10 +148,6 @@ struct UpdraftHeatBoard: View {
                     .accessibilityLabel("Inspect current CPU activity")
                 }
             }
-            .font(Updraft.font(.label, .semibold))
-            .frame(height: 13)
-            .padding(.top, 22)
-            .padding(.bottom, 6)
             // Room for every row, so the popover keeps its height while the first sample is taken.
             VStack(spacing: 0) {
                 switch running {
@@ -222,7 +164,7 @@ struct UpdraftHeatBoard: View {
                 }
             }
             .font(Updraft.font(.body))
-            .frame(height: Self.processHeight * CGFloat(Updraft.HeatProcesses.limit), alignment: .top)
+            .frame(height: Self.processHeight * CGFloat(Updraft.RunningProcesses.limit), alignment: .top)
             .animation(reduceMotion ? nil : Updraft.settle, value: running)
         }
         .help("Percent of one CPU core, so a busy app can pass 100%. Rows are smoothed. Activity does not prove the source of all heat.")
@@ -375,8 +317,13 @@ struct UpdraftHeatBoard: View {
 }
 
 extension Updraft {
-    /// The process rows HEAT shows, or why there are none.
-    enum HeatProcesses: Equatable {
+    /// Whether a sample is recent enough to show as current. The popover's clock ticks once a second, so a new one can be a moment ahead of it.
+    static func isCurrent(_ date: Date, at now: Date) -> Bool {
+        HeatActivity.isFresh(date, at: max(now, min(date, now.addingTimeInterval(2))))
+    }
+
+    /// The process rows HEAT and CPU show, or why there are none.
+    enum RunningProcesses: Equatable {
         case ranked([ProcessLoad])
         case message(String)
 
@@ -384,15 +331,13 @@ extension Updraft {
 
         /// Until the list is sampled, the last process known to be busy stands in for it.
         init(_ processes: [ProcessLoad], state: ReadingState, activity: HeatActivity?, at now: Date) {
-            // The popover's clock ticks once a second, so a new sample can be a moment ahead of it.
-            func isFresh(_ date: Date) -> Bool { HeatActivity.isFresh(date, at: max(now, min(date, now.addingTimeInterval(2)))) }
             switch state {
             case let .available(date):
-                self = !isFresh(date) ? .message("Waiting for a fresh sample")
+                self = !isCurrent(date, at: now) ? .message("Waiting for a fresh sample")
                     : processes.isEmpty ? .message("No active processes in this sample")
                     : .ranked(Array(processes.prefix(Self.limit)))
             case .loading:
-                self = activity.flatMap { isFresh($0.date) ? $0.process : nil }.map { .ranked([$0]) } ?? .message("Sampling")
+                self = activity.flatMap { isCurrent($0.date, at: now) ? $0.process : nil }.map { .ranked([$0]) } ?? .message("Sampling")
             case .unavailable, .failed:
                 self = .message("Process activity unavailable")
             }

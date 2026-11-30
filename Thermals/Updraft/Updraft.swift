@@ -97,7 +97,7 @@ enum Updraft {
     static let pressureCritical = RGB(0xFF, 0x70, 0x73)
 
     enum TypeSize: CGFloat {
-        case hero = 138, title = 30, body = 13, caption = 12, label = 11, micro = 10
+        case hero = 138, title = 30, body = 13, caption = 12, label = 11, micro = 10, tiny = 9
     }
 
     /// SF with tabular digits. The hero and title sizes pick up SF's display cut on their own.
@@ -117,6 +117,9 @@ enum Updraft {
         /// The frame Reduce Motion holds.
         static let stillTime = 14.0
         static let maxCalmZones = 14
-        static let maxSources = 32
+        /// More than the 48 cores of the largest Mac in the layout tests.
+        static let maxSources = 64
+        /// How far above the cores their bolts join, in points.
+        static let fan = 100.0
     }
 }

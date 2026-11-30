@@ -85,6 +85,43 @@ enum PreviewMonitors {
             sampledAt: read, processState: sampled ? nil : .loading)
     }
 
+    /// The redesign spec's "Building" sample on a Mac with this many cores, read `age` seconds ago.
+    /// Without clusters the cores are named CPU1 and up, as on a Mac that does not report them.
+    static func building(performance: Int = 6, efficiency: Int = 6, clusters: Bool = true, age: TimeInterval = 0, sampled: Bool = true) -> Monitor {
+        let read = referenceDate.addingTimeInterval(-age)
+        // The spec stretches its twelve sample loads over other core counts the same way.
+        func stretched(_ loads: [Double], to count: Int) -> [Double] {
+            (0..<count).map { index in
+                let place: Double = count == 1 ? 0 : Double(index) / Double(count - 1) * Double(loads.count - 1)
+                let low = Int(place), high = min(loads.count - 1, low + 1)
+                return (loads[low] + (loads[high] - loads[low]) * (place - Double(low))).rounded() / 100
+            }
+        }
+        let usage = stretched([96, 94, 91, 90, 88, 86], to: performance) + stretched([84, 82, 80, 78, 74, 70], to: efficiency)
+        let cores = usage.enumerated().map { index, usage -> CoreLoad in
+            let fast = index < performance
+            let name = clusters ? (fast ? "P\(index + 1)" : "E\(index - performance + 1)") : "CPU\(index + 1)"
+            return CoreLoad(name: name, cluster: clusters ? (fast ? .performance : .efficiency) : nil, usage: usage)
+        }
+        let total: Double = usage.reduce(0, +)
+        let scale: Double = Double(usage.count) / 12
+        let processes = [("Xcode", 262.0), ("swift-frontend", 214), ("Google Chrome", 71), ("Music", 12), ("Slack", 9)]
+            .map { ProcessLoad(name: $0.0, percent: ($0.1 * scale).rounded()) }
+        let listed: Double = processes.map(\.percent).reduce(0, +)
+        let load: Double = total / Double(usage.count)
+        let history = (0..<30).map { index -> TimedValue in
+            let t = Double(index) / 29
+            let eased: Double = t * t * (3 - 2 * t)
+            let value: Double = index == 29 ? load * 100 : load * 100 - 36 + 36 * eased + 2 * sin(Double(index) * 1.9)
+            return TimedValue(date: read.addingTimeInterval(Double(index - 29) * 6), value: value)
+        }
+        return Monitor(
+            sensors: [SensorReading(id: 0, name: "PMU tdie6", celsius: 84)], cpuLoad: load, thermalState: .fair, history: [],
+            coreLoads: cores, loadHistory: history, processes: sampled ? processes : [],
+            hiddenLoad: sampled ? max(0, total * 100 - listed) : nil,
+            sampledAt: read, processState: sampled ? nil : .loading)
+    }
+
     static func firstReading() -> Monitor {
         Monitor(sensors: [], cpuLoad: nil, thermalState: .nominal, history: [], sampledAt: referenceDate,
                 temperatureState: .loading, processState: .loading, fanState: .loading)
