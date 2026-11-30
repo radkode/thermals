@@ -140,6 +140,35 @@ extension UpdraftTests {
         _ = clock.advance(to: start, toward: heat)
         #expect(clock.advance(to: start.addingTimeInterval(1.0 / 30), toward: storm) == storm)
         #expect(clock.advance(to: start.addingTimeInterval(2.0 / 30), toward: heat) == heat)
+        #expect(clock.ticks == 3)
+        #expect(clock.advance(to: start.addingTimeInterval(2.0 / 30), toward: storm) == storm,
+                "Switching boards within a frame must not draw the last board's figure")
+        #expect(clock.ticks == 3, "The same frame must not count twice")
+    }
+
+    @Test func joinedChannelIsAsBrightWhateverTheCoreCount() throws {
+        func glow(_ performance: Int, _ efficiency: Int) throws -> Double {
+            let source = PreviewMonitors.building(performance: performance, efficiency: efficiency)
+            let cores = source.coreLoads.map { CoreLoad(name: $0.name, cluster: $0.cluster, usage: 1) }
+            let monitor = Monitor(sensors: source.sensors, cpuLoad: 1, thermalState: .nominal, history: [], coreLoads: cores,
+                                  sampledAt: PreviewMonitors.referenceDate)
+            let field = try render(popover(monitor, .cpu).environment(\.inkAudit, InkAudit()))
+            return meanLuminance(field, in: CGRect(x: 150, y: 222, width: 100, height: 50))
+        }
+        let few = try glow(6, 6), many = try glow(32, 16)
+        #expect(many < few * 1.35, "48 cores glow \(many) against \(few) for 12")
+        #expect(many > few * 0.65, "48 cores glow \(many) against \(few) for 12")
+    }
+
+    @Test func unmeasuredLoadIsHiddenWithItsSample() {
+        let now = PreviewMonitors.referenceDate
+        func shown(_ state: ReadingState, _ load: Double? = 445.4) -> Int? { Updraft.unmeasured(load, state: state, at: now) }
+        #expect(shown(.available(now)) == 445)
+        #expect(shown(.available(now.addingTimeInterval(0.8))) == 445)
+        #expect(shown(.available(now.addingTimeInterval(-46))) == nil, "An estimate must not outlive the list it came from")
+        #expect(shown(.loading) == nil)
+        #expect(shown(.failed) == nil)
+        #expect(shown(.available(now), nil) == nil)
     }
 
     // MARK: Text

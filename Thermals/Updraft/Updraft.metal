@@ -167,8 +167,10 @@ static float kink(float x, float seed, float t) {
             float carried = i / 4 < travelCount ? travel[i / 4] : 0.0;
             float surge = pow(0.5 + 0.5 * sin(dy * 0.05 - (3.0 * seconds + 7.0 * carried) + index * 1.9), 6.0);
             float flicker = (0.8 + 0.2 * valueNoise(float2(seconds * 8.0, index * 3.0))) * (1.0 + 1.1 * surge);
-            // Joined, the channel carries the same total whatever the core count.
+            // Joined, the channel carries the same total whatever the core count. The spec leaves its glow out of that,
+            // so `halo` holds the glow at what the spec draws for twelve cores.
             float share = 1.0 - (1.0 - 2.16 / max(1.0, cores)) * joined;
+            float halo = 0.05 * 12.0 / max(1.0, cores) * joined;
             // A twig splits off each bolt and dies away.
             float beat = seconds * 1.4 + index * 0.37;
             float split = floor(beat);
@@ -182,7 +184,7 @@ static float kink(float x, float seed, float t) {
                 twig = exp(-offset * offset * 3.0) * (1.0 - along / reach) * age * age * 0.55 * load;
             }
             lit += ramp(load, stops, stopCount) * flicker * below
-                * (share * exp(-d * d * (2.6 - 1.4 * load - 0.8 * joined)) * (0.3 + load) + exp(-d * 0.3) * load * (0.13 * share + 0.05 * joined) + twig);
+                * (share * exp(-d * d * (2.6 - 1.4 * load - 0.8 * joined)) * (0.3 + load) + exp(-d * 0.3) * load * (0.13 * share + halo) + twig);
             lit += exp(-d * d * 6.5) * 0.42 * load * share * below * flicker;
         }
         // Forks leave the main channel and die away.

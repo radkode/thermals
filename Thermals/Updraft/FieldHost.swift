@@ -107,7 +107,10 @@ final class FieldClock {
 
     /// The next frame's shape, eased toward the latest reading. A figure that has just appeared starts there.
     func advance(to date: Date, toward target: FieldShape) -> FieldShape {
-        if date == last, let shape { return shape }
+        if date == last, let shape {
+            if shape.kind != target.kind { self.shape = target }
+            return self.shape ?? shape
+        }
         let elapsed = last.map { min(0.1, max(0, date.timeIntervalSince($0))) } ?? 0
         let previous = shape?.kind == target.kind ? shape : nil
         let next = previous?.eased(toward: target, by: 1 - exp(-elapsed * Updraft.Field.easing)) ?? target

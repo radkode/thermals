@@ -12,6 +12,7 @@ struct UpdraftCPUBoard: View {
     private var stale: Bool { monitor.cpuState.isStale(at: now, interval: interval) }
     /// Nil unless the last read gave one, so a missing reading never shows an old value.
     private var load: Double? { monitor.cpuState.sampledAt == nil ? nil : monitor.cpuLoad }
+    private var celsius: Double? { monitor.temperatureState.sampledAt == nil ? nil : monitor.cpuTemperature }
     private var caption: String { Updraft.loadCaption(monitor.cpuState, at: now, interval: interval) }
 
     var body: some View {
@@ -47,8 +48,8 @@ struct UpdraftCPUBoard: View {
         HStack(alignment: .top, spacing: 0) {
             VStack(alignment: .leading, spacing: 4) {
                 title(caption).accessibilityHidden(true)
-                UpdraftStat(name: "CPU die", value: monitor.cpuTemperature.map { Format.degrees($0, unit: unit) },
-                            ink: monitor.cpuTemperature.map { Updraft.Ink(rgb: Updraft.heat.rgb(at: HeatLevel(celsius: $0.rounded()).position)) } ?? .primary)
+                UpdraftStat(name: "CPU die", value: celsius.map { Format.degrees($0, unit: unit) },
+                            ink: celsius.map { Updraft.Ink(rgb: Updraft.heat.rgb(at: HeatLevel(celsius: $0.rounded()).position)) } ?? .primary)
             }
             .calm(.leading)
             Spacer(minLength: 0)
@@ -79,7 +80,7 @@ struct UpdraftCPUBoard: View {
 
     private var running: some View {
         let running = Updraft.RunningProcesses(monitor.processes, state: monitor.processState, activity: monitor.heatActivity, at: now)
-        let hidden = monitor.hiddenLoad.map { Int($0.rounded()) }
+        let hidden = Updraft.unmeasured(monitor.hiddenLoad, state: monitor.processState, at: now)
         return VStack(alignment: .leading, spacing: 0) {
             UpdraftHeading(title: "Running now")
             // Room for every row, so the popover keeps its height while the first sample is taken.
@@ -199,6 +200,12 @@ extension Updraft {
             CoreGroup(name: "performance", cores: cores.filter { $0.cluster == .performance }),
             CoreGroup(name: "efficiency", cores: cores.filter { $0.cluster == .efficiency }),
         ].filter { !$0.cores.isEmpty }
+    }
+
+    /// The estimate, for as long as the process sample it came from is current.
+    static func unmeasured(_ hidden: Double?, state: ReadingState, at now: Date) -> Int? {
+        guard let sampled = state.sampledAt, isCurrent(sampled, at: now) else { return nil }
+        return hidden.map { Int($0.rounded()) }
     }
 
     static func loadCaption(_ state: ReadingState, at now: Date, interval: TimeInterval) -> String {
