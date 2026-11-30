@@ -192,9 +192,7 @@ struct UpdraftTests {
             let view = popover(monitor, board, settings: settings)
             try write(try render(view), "popover-\(name)")
             let field = try render(view.environment(\.inkAudit, audit))
-            let shellInk = "\(name): three tabs, the gear, the freshness text and both halves of Quit"
-            if !settings { #expect(audit.samples.count > 7, "\(shellInk), and the board's own") }
-            else { #expect(audit.samples.count == 7, "\(shellInk)") }
+            #expect(audit.samples.count > 7, "\(name): the shell's seven texts, and the screen's own")
             for sample in audit.samples where !sample.edged {
                 let ratio = worstContrast(of: sample.ink, on: field, in: sample.frame)
                 #expect(ratio >= 4.5, "\(name): ink at \(sample.frame) reaches only \(ratio):1")

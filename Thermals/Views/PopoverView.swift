@@ -98,7 +98,7 @@ struct PopoverView: View {
                          contentSpacing: updraftSource == nil ? 12 : 6) {
                 content()
             } updateRow: {
-                if let version = updater?.available { updateRow(version) }
+                if let version = updater?.available { UpdraftUpdateRow(version: version) { updater?.install() } }
             }
         } else {
             VStack(alignment: .leading, spacing: 14) {
@@ -121,7 +121,7 @@ struct PopoverView: View {
         }
     }
 
-    /// What the open Updraft board reads; nil in Settings, where the split-flap one still stands in.
+    /// What the open Updraft board reads; nil in Settings.
     private var updraftSource: String? {
         guard updraft, !settingsOpen else { return nil }
         return switch board {
@@ -162,7 +162,8 @@ struct PopoverView: View {
     }
 
     @ViewBuilder private var content: some View {
-        if settingsOpen { settings }
+        if settingsOpen, updraft { UpdraftSettings(model: settingsModel) }
+        else if settingsOpen { settings }
         else {
             switch board {
             case .heat where updraft:
@@ -177,75 +178,94 @@ struct PopoverView: View {
         }
     }
 
+    private var settingsModel: SettingsModel {
+        SettingsModel(
+            version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "Unknown",
+            build: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "Unknown",
+            menuBar: Binding(get: { preview ? .temperature : menuBarItem }, set: { menuBarItem = $0 }),
+            unit: Binding(get: { pinnedUnit ?? temperatureUnit }, set: { temperatureUnit = $0 }),
+            shortcut: shortcut.map { shortcut in
+                (Binding(get: { shortcut.selected }, set: { shortcut.set($0) }), shortcut.error)
+            },
+            rate: Binding(get: { preview ? .six : monitor.rate }, set: { monitor.rate = $0 }),
+            alerts: Binding(get: { alerts }, set: { heatAlerts = $0 }),
+            notification: notification,
+            notificationFailed: notificationError,
+            requestNotifications: {
+                Task {
+                    do { _ = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert]) }
+                    catch { notificationError = true }
+                    await refreshPermissions()
+                }
+            },
+            launch: Binding(get: { preview ? .off : LaunchAtLogin(status: launchStatus) }, set: {
+                let change = LaunchAtLogin.set($0)
+                launchStatus = SMAppService.mainApp.status
+                loginError = change.failed
+            }),
+            launchIsPending: launchStatus == .requiresApproval || previewLoginPending,
+            launchFailed: loginError || previewLoginError
+        )
+    }
+
     private var settings: some View {
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "Unknown"
-        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "Unknown"
+        let model = settingsModel
         return VStack(alignment: .leading, spacing: 14) {
             HStack {
                 ColumnLabel("SETTINGS")
                 Spacer()
-                ColumnLabel("v\(version) (\(build))")
-                    .accessibilityLabel("Thermals version \(version), build \(build)")
+                ColumnLabel("v\(model.version) (\(model.build))")
+                    .accessibilityLabel("Thermals version \(model.version), build \(model.build)")
                     .help("The version and build of Thermals currently running.")
             }
             HStack {
                 ColumnLabel("MENU BAR")
                 Spacer()
-                FlapTabs(selection: Binding(get: { preview ? .temperature : menuBarItem }, set: { menuBarItem = $0 }), noun: "in menu bar")
+                FlapTabs(selection: model.menuBar, noun: "in menu bar")
             }
             HStack {
                 ColumnLabel("TEMPERATURE")
                 Spacer()
-                FlapTabs(selection: Binding(get: { pinnedUnit ?? temperatureUnit }, set: { temperatureUnit = $0 }), noun: "temperature unit")
+                FlapTabs(selection: model.unit, noun: "temperature unit")
             }
-            if let shortcut {
+            if let shortcut = model.shortcut {
                 HStack {
                     ColumnLabel("CTRL + OPTION")
                     Spacer()
-                    FlapTabs(selection: Binding(get: { shortcut.selected }, set: { shortcut.set($0) }), noun: "global shortcut key")
+                    FlapTabs(selection: shortcut.key, noun: "global shortcut key")
                 }
                 BoardNote(shortcut.error ?? "The global shortcut opens or closes Thermals from any app.")
             }
             HStack {
                 ColumnLabel("UPDATE EVERY")
                 Spacer()
-                FlapTabs(selection: Binding(get: { preview ? .six : monitor.rate }, set: { monitor.rate = $0 }), noun: "update interval")
+                FlapTabs(selection: model.rate, noun: "update interval")
             }
             HStack {
                 ColumnLabel("HEAT ALERTS")
                 Spacer()
-                FlapTabs(selection: Binding(get: { alerts }, set: { heatAlerts = $0 }), noun: "heat alerts")
+                FlapTabs(selection: model.alerts, noun: "heat alerts")
             }
-            BoardNote("Alerts after 30 seconds at 85°C or serious thermal pressure, at most once per episode and ten minutes apart.")
-            if alerts == .on {
-                BoardNote(notification.message)
-                if notification == .notRequested {
-                    FlapButton(title: "ALLOW", accessibilityName: "Allow heat alert notifications") {
-                        Task {
-                            do { _ = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert]) }
-                            catch { notificationError = true }
-                            await refreshPermissions()
-                        }
-                    }
-                } else if notification == .denied {
+            BoardNote(Updraft.alertRule)
+            if model.alerts.wrappedValue == .on {
+                BoardNote(model.notification.message)
+                if model.notification == .notRequested {
+                    FlapButton(title: "ALLOW", accessibilityName: "Allow heat alert notifications", action: model.requestNotifications)
+                } else if model.notification == .denied {
                     FlapButton(title: "SETTINGS", accessibilityName: "Open macOS notification settings") { NotificationAccess.openSettings() }
                 }
-                if notificationError { BoardNote("Notification permission could not be requested. Open System Settings, Notifications, Thermals.") }
+                if model.notificationFailed { BoardNote("Notification permission could not be requested. Open System Settings, Notifications, Thermals.") }
             }
             HStack {
                 ColumnLabel("LAUNCH AT LOGIN")
                 Spacer()
-                FlapTabs(selection: Binding(get: { preview ? .off : LaunchAtLogin(status: launchStatus) }, set: {
-                    let change = LaunchAtLogin.set($0)
-                    launchStatus = SMAppService.mainApp.status
-                    loginError = change.failed
-                }), noun: "launch at login")
+                FlapTabs(selection: model.launch, noun: "launch at login")
             }
-            if launchStatus == .requiresApproval || previewLoginPending {
+            if model.launchIsPending {
                 BoardNote("Approval pending. Thermals will not launch at login until you allow it in System Settings.")
                 loginSettingsButton
             }
-            if loginError || previewLoginError {
+            if model.launchFailed {
                 BoardNote("Login item change failed. Check Login Items in System Settings, then try again.")
                 loginSettingsButton
             }

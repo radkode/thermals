@@ -9,7 +9,18 @@ struct ColumnLabel: View {
             .font(Board.labelFont(11))
             .tracking(1.6)
             .foregroundStyle(Board.steelLight)
+            .splitFlap()
     }
+}
+
+/// True where any split-flap text is drawn, so a test can prove the new popover has none. Goes with the split-flap popover.
+struct SplitFlapKey: PreferenceKey {
+    static var defaultValue: Bool { false }
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
+extension View {
+    func splitFlap() -> some View { preference(key: SplitFlapKey.self, value: true) }
 }
 
 struct BoardNote: View {
@@ -20,6 +31,7 @@ struct BoardNote: View {
             .font(Board.labelFont(14))
             .foregroundStyle(Board.steelLight)
             .fixedSize(horizontal: false, vertical: true)
+            .splitFlap()
     }
 }
 

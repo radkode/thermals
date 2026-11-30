@@ -102,6 +102,7 @@ struct FlapText: View {
         .background(Board.flapBlack, in: RoundedRectangle(cornerRadius: size.isLarge ? 5 : 2.5))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(text)
+        .splitFlap()
         .help(text)
     }
 

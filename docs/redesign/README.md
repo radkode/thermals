@@ -40,8 +40,8 @@ SwiftUI shader effects, at 30 frames per second while the popover is visible and
 The redesign lands on `main` slice by slice behind a hidden default, and the last slice flips it ([#90](https://github.com/radkode/thermals/issues/90)). Until then the shipped popover is the split-flap board and its snapshots do not change.
 
 - **Switching it on.** `defaults write com.radkode.thermals updraftPopover -bool true` and relaunch; `defaults delete com.radkode.thermals updraftPopover` goes back. Launching with `-updraftPopover YES` does the same for one run without saving anything.
-- **What is built.** The foundation ([#99](https://github.com/radkode/thermals/issues/99)): tokens, the field host, calm zones, the shader source with the HEAT plume, and the shell. HEAT ([#101](https://github.com/radkode/thermals/issues/101)), CPU ([#104](https://github.com/radkode/thermals/issues/104)) and RAM ([#106](https://github.com/radkode/thermals/issues/106)): each whole board and its states.
-- **What stands in.** With the default on, the new shell surrounds the split-flap Settings, on the bare ground, and its update row, until their own slice replaces them.
+- **What is built.** The foundation ([#99](https://github.com/radkode/thermals/issues/99)): tokens, the field host, calm zones, the shader source with the HEAT plume, and the shell. HEAT ([#101](https://github.com/radkode/thermals/issues/101)), CPU ([#104](https://github.com/radkode/thermals/issues/104)) and RAM ([#106](https://github.com/radkode/thermals/issues/106)): each whole board and its states. Settings and the update row ([#108](https://github.com/radkode/thermals/issues/108)).
+- **What stands in.** Nothing. With the default on, no split-flap text is left. `newPopoverHasNoSplitFlapText` checks every screen through `SplitFlapKey`, and also checks that it finds the old popover's text. The key goes when the split-flap views do.
 
 Everything lives in `Thermals/Updraft/`:
 
@@ -56,6 +56,7 @@ Everything lives in `Thermals/Updraft/`:
 | `UpdraftCPUBoard.swift` | CPU. Grouping, labels and captions are pure functions on `Updraft`, tested in `UpdraftCPUTests`. |
 | `UpdraftRAMBoard.swift` | RAM. The tank, captions and app rows are pure functions on `Updraft`, tested in `UpdraftRAMTests`. |
 | `UpdraftReading.swift` | The large number with its unit and how it looks in water, the small readings beside it, and section headings. |
+| `UpdraftSettings.swift` | Settings, its segmented control and the update row. `PopoverView` builds one `SettingsModel`, and both Settings screens use it. |
 | `UpdraftHistory.swift` | The three-minute chart for any board: pass a ramp, a value's position on it and the least range to show. `HistoryTrace` places readings by time and splits the line where they are missing. |
 | `UpdraftRows.swift` | Rows, rows with a bar, disclosures, notes and the outlined button. |
 
@@ -93,6 +94,7 @@ Rules for the slices that follow:
 - Where HEAT differs from the prototype: a stale reading offers Retry in the footer and its chart leaves the missing time open at the right. A missing temperature says the Mac "is not reporting" one, because the app cannot tell a Mac without the sensor from a read that failed, and both offer Retry. Sensor bands and colors apply to CPU die sensors only. Episode details and the session receipt keep the shipped text.
 - Where CPU differs from the prototype: a core at zero keeps a faint bolt. Macs that do not report core clusters get one group named "cores". The shipped board's notes on what 100% means are now help text.
 - Where RAM differs from the prototype: app bars are scaled to installed memory, so a 36 GB Mac matches the prototype and other Macs compare fairly. A stale number loses its tint as well as its color. The surface line thins behind text. Installed memory is rounded to a whole number of GB.
+- Where Settings differs from the prototype: it also shows when heat alerts fire, the check for notification permission, a failed permission request, a shortcut that could not be registered, and a login item that could not be changed. The last note keeps what the shipped Settings says about bands, use and pressure.
 - All readings are samples. The work-session receipt, version number and episode times are illustrative.
 
 ## Out of scope
