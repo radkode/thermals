@@ -39,6 +39,10 @@ enum Updraft {
         static let tertiary = Ink(opacity: 0.64)
         static let hairline = Ink(opacity: 0.12)
         static let pressed = Ink(opacity: 0.12)
+        /// Behind a segmented control.
+        static let track = Ink(opacity: 0.08)
+        /// Text on a fill of primary ink.
+        static let onFill = Ink(rgb: RGB(0x0B, 0x0C, 0x0E))
         static let outline = Ink(opacity: 0.28)
         static let outlineHover = Ink(opacity: 0.6)
 
