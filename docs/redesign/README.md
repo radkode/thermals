@@ -40,8 +40,8 @@ SwiftUI shader effects, at 30 frames per second while the popover is visible and
 The redesign lands on `main` slice by slice behind a hidden default, and the last slice flips it ([#90](https://github.com/radkode/thermals/issues/90)). Until then the shipped popover is the split-flap board and its snapshots do not change.
 
 - **Switching it on.** `defaults write com.radkode.thermals updraftPopover -bool true` and relaunch; `defaults delete com.radkode.thermals updraftPopover` goes back. Launching with `-updraftPopover YES` does the same for one run without saving anything.
-- **What is built.** The foundation ([#99](https://github.com/radkode/thermals/issues/99)): tokens, the field host, calm zones, the shader source with the HEAT plume, and the shell. With the default on, the new shell and field surround the split-flap boards and Settings, which their own slices replace.
-- **What stands in.** The plume rises from five fixed points on the footer rule until the HEAT board marks its process rows as sources. CPU, RAM and Settings sit on the bare ground until their figures exist.
+- **What is built.** The foundation ([#99](https://github.com/radkode/thermals/issues/99)): tokens, the field host, calm zones, the shader source with the HEAT plume, and the shell. HEAT ([#101](https://github.com/radkode/thermals/issues/101)): the whole board and its states.
+- **What stands in.** With the default on, the new shell surrounds the split-flap CPU, RAM and Settings, on the bare ground, until their own slices replace them.
 
 Everything lives in `Thermals/Updraft/`:
 
@@ -51,12 +51,19 @@ Everything lives in `Thermals/Updraft/`:
 | `Updraft.metal` | The shader source. Shared helpers first (noise, `ramp`, `calm`, `finish`), then one stitchable function per figure. |
 | `FieldHost.swift` | `fieldBackground(_:mode:visible:)` draws a figure behind a view, with the clock, Reduce Motion, snapshot and stale handling in one place. |
 | `FieldMarks.swift` | `calm(_:)` and `fieldSource(weight:)`, which tell the field where text sits and where a figure rises from. |
-| `UpdraftShell.swift` | Tabs, the Settings toggle, the update row's slot and the footer. |
+| `UpdraftShell.swift` | Tabs, the Settings toggle, the update row's slot and the footer, with Retry beside a stale reading's age. |
+| `UpdraftHeatBoard.swift` | HEAT. The text it shows comes from pure functions on `Updraft`, tested in `UpdraftHeatTests`. |
+| `UpdraftHistory.swift` | The three-minute chart for any board: pass a ramp, a value's position on it and the least range to show. `HistoryTrace` places readings by time and splits the line where they are missing. |
+| `UpdraftRows.swift` | Rows, disclosures, notes and the outlined button. |
 
 Rules for the slices that follow:
 
 - **Color text with `ink(_:)`, never `foregroundStyle`.** That is what lets a test hide the text, read the bare field behind each frame and measure contrast the way the prototype's audit does. Pass `\.inkAudit` to collect the frames.
-- **Mark text with `calm(_:)`.** Views sharing a `CalmZone` are covered by one rectangle, and the shader reads at most 14.
+- **Display text stands on a `glyphEdge()`.** The prototype's audit skips the large number, and over the brightest threads it fell to 1.2:1. Thinning the field enough would remove the plume behind it, so a dark edge hugs the glyphs, as it does the chart's line. Place one uncolored copy behind all of the text, never one per glyph. The audit keeps the edge, hides the ink, and measures the pixels the glyphs cover and those within 1.5 points.
+- **Mark text with `calm(_:)`.** Views sharing a `CalmZone` are covered by one rectangle, and the shader reads at most 14. HEAT uses 13.
+- **Never put a field inside a periodic `TimelineView`.** SwiftUI rechecks everything inside one on every frame of the field, although its value changes once a second. See [shader-feasibility.md](./shader-feasibility.md). `PopoverView` uses `SecondClock` for Updraft, which also stops while the popover is closed.
+- **State that must survive scrolling lives in `PopoverView`.** `ViewThatFits` keeps a natural and a scrolling copy of the board, each with its own `@State`, so a section opened in one would be closed in the other.
+- **The live field eases and nothing else does.** `FieldClock` moves level, vigor and sources toward each reading, and speed follows the eased vigor. A field that has just appeared starts at its reading. Bars and rows use `Updraft.settle`; numbers change at once.
 - **Ramps reach the shader as arguments.** `ramp` takes any `Updraft.Ramp`, so a color is written once, in the tokens.
 - **The field clock only runs while a visible field is drawing.** It carries each figure's speed, so a change in vigor changes how fast the field moves without making it jump, and the value stays small enough for a shader float.
 - **Level comes from `HeatLevel`.** The plume takes the same band position as the text and the menu bar. The prototype's linear 20 to 110 degree scale was a sample-data shortcut.
@@ -65,7 +72,7 @@ Rules for the slices that follow:
 
 ## What it needs from the model
 
-- The process list while HEAT is open. Today it is sampled only while CPU is open.
+- The process list while HEAT is open. `BoardSampling` asks for it only with the default on; the shipped HEAT still samples the busiest process every 30 seconds. Until the first sample arrives, HEAT shows the last process known to be busy if it is under 45 seconds old, or else says it is sampling, and the plume rises from that row.
 - Nothing else new. Per-core load, memory parts, cached memory, swap and both pressure states already exist.
 
 ## Reading the prototype
@@ -75,6 +82,7 @@ Rules for the slices that follow:
 - Other parameters: `board`, `state`, `cores`, `pressure`, `cond`, `unit=f`, `settings`, `session`, `open`, `update`.
 - The page script still carries layout branches from explorations that were not chosen. Only the default path is the spec.
 - Missing and stale states are drawn for HEAT only. CPU and RAM follow the same pattern.
+- Where HEAT differs from the prototype: a stale reading offers Retry in the footer and its chart leaves the missing time open at the right. A missing temperature says the Mac "is not reporting" one, because the app cannot tell a Mac without the sensor from a read that failed, and both offer Retry. Sensor bands and colors apply to CPU die sensors only. Episode details and the session receipt keep the shipped text.
 - All readings are samples. The work-session receipt, version number and episode times are illustrative.
 
 ## Out of scope

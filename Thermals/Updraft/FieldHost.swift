@@ -12,8 +12,35 @@ enum FieldFigure: Equatable {
         return t * t * (3 - 2 * t)
     }
 
+    var rate: Double { Self.rate(vigor: vigor) }
+
     /// Field seconds per second: a cool field barely moves.
-    var rate: Double { 0.22 + 1.05 * vigor }
+    static func rate(vigor: Double) -> Double { 0.22 + 1.05 * vigor }
+}
+
+/// What a figure is drawn from.
+struct FieldShape: Equatable {
+    var level: Double
+    var vigor: Double
+    /// Packed as in `FieldUniforms.sources`.
+    var sources: [Float]
+
+    /// `fraction` of the way to `target`. A new source grows where it stands and a lost one fades where it stood.
+    func eased(toward target: FieldShape, by fraction: Double) -> FieldShape {
+        var result = FieldShape(level: level + (target.level - level) * fraction,
+                                vigor: vigor + (target.vigor - vigor) * fraction, sources: [])
+        for start in stride(from: 0, to: max(sources.count, target.sources.count), by: 4) {
+            let from = start < sources.count ? Array(sources[start..<start + 4]) : target.sources[start..<start + 3] + [0]
+            let to = start < target.sources.count ? Array(target.sources[start..<start + 4]) : sources[start..<start + 3] + [0]
+            let next = zip(from, to).map { $0 + ($1 - $0) * Float(fraction) }
+            result.sources += next
+        }
+        // Only from the end, so the sources that remain keep their places.
+        while result.sources.count > target.sources.count, result.sources[result.sources.count - 1] < 0.005 {
+            result.sources.removeLast(4)
+        }
+        return result
+    }
 }
 
 enum FieldMode: Equatable {
@@ -27,26 +54,38 @@ enum FieldMode: Equatable {
     var saturation: Double { self == .held ? 0.25 : 1 }
 }
 
-/// Field time. It only moves while a visible field is drawing, so it stays small enough for a shader float.
+/// Field time and the shape last drawn. Time only moves while a visible field is drawing, so it stays small enough for a shader float.
 @MainActor
 final class FieldClock {
     private(set) var time = 20.0
     /// Animation frames produced.
     private(set) var ticks = 0
+    private(set) var shape: FieldShape?
     private var last: Date?
 
-    func advance(to date: Date, rate: Double) -> Double {
-        guard date != last else { return time }
-        if let last { time += min(0.1, max(0, date.timeIntervalSince(last))) * rate }
+    /// The next frame's shape, eased toward the latest reading. A field that has just appeared starts there.
+    func advance(to date: Date, toward target: FieldShape) -> FieldShape {
+        if date == last, let shape { return shape }
+        let elapsed = last.map { min(0.1, max(0, date.timeIntervalSince($0))) } ?? 0
+        let next = shape?.eased(toward: target, by: 1 - exp(-elapsed * Updraft.Field.easing)) ?? target
+        time += elapsed * FieldFigure.rate(vigor: next.vigor)
+        shape = next
         last = date
         ticks += 1
-        return time
+        return next
     }
 
-    /// The field stopped drawing; the time until it starts again is not field time.
-    func hold() -> Double {
+    /// The field stopped moving but still shows `shape`; the time until it moves again is not field time.
+    func hold(at shape: FieldShape) -> FieldShape {
         last = nil
-        return time
+        self.shape = shape
+        return shape
+    }
+
+    /// The field is gone, so the next one has nothing to ease from.
+    func stop() {
+        last = nil
+        shape = nil
     }
 }
 
@@ -56,6 +95,8 @@ final class InkAudit {
     struct Sample {
         let frame: CGRect
         let ink: Updraft.Ink
+        /// Drawn with its own dark edge, so contrast is measured where the glyphs are and not across the frame.
+        let edged: Bool
     }
 
     var samples: [Sample] = []
@@ -72,6 +113,7 @@ extension EnvironmentValues {
 
 private struct InkMark {
     let ink: Updraft.Ink
+    let edged: Bool
     let bounds: Anchor<CGRect>
 }
 
@@ -80,8 +122,10 @@ private struct InkMarksKey: PreferenceKey {
     static func reduce(value: inout [InkMark], nextValue: () -> [InkMark]) { value += nextValue() }
 }
 
-private struct InkModifier: ViewModifier {
+/// What `ink(_:)` applies. `edged` text stands on a `glyphEdge()`.
+struct InkModifier: ViewModifier {
     let ink: Updraft.Ink
+    var edged = false
     @Environment(\.inkAudit) private var audit
 
     func body(content: Content) -> some View {
@@ -89,7 +133,7 @@ private struct InkModifier: ViewModifier {
             .foregroundStyle(ink.color)
             .opacity(audit == nil ? 1 : 0)
             .transformAnchorPreference(key: InkMarksKey.self, value: .bounds) { marks, bounds in
-                if audit != nil { marks.append(InkMark(ink: ink, bounds: bounds)) }
+                if audit != nil { marks.append(InkMark(ink: ink, edged: edged, bounds: bounds)) }
             }
     }
 }
@@ -97,6 +141,15 @@ private struct InkModifier: ViewModifier {
 extension View {
     /// Colors text on the field. Use this instead of `foregroundStyle` so contrast can be audited.
     func ink(_ ink: Updraft.Ink) -> some View { modifier(InkModifier(ink: ink)) }
+
+    /// The dark edge that hugs display text the field stays bright behind, as it does the chart's line.
+    /// Apply it to an uncolored copy placed behind all of the text, so no glyph's edge falls on its neighbor.
+    func glyphEdge() -> some View {
+        ZStack { ForEach(0..<4, id: \.self) { _ in self } }
+            .foregroundStyle(Updraft.ground.color)
+            .blur(radius: 2)
+            .accessibilityHidden(true)
+    }
 
     /// Draws `figure` behind this view, thinned wherever descendants are marked `calm`.
     func fieldBackground(_ figure: FieldFigure, mode: FieldMode = .live, visible: Bool = true) -> some View {
@@ -126,7 +179,7 @@ private struct FieldBackground: ViewModifier {
             .overlayPreferenceValue(InkMarksKey.self) { marks in
                 if let audit {
                     GeometryReader { proxy in
-                        let _ = audit.samples = marks.map { InkAudit.Sample(frame: proxy[$0.bounds], ink: $0.ink) }
+                        let _ = audit.samples = marks.map { InkAudit.Sample(frame: proxy[$0.bounds], ink: $0.ink, edged: $0.edged) }
                         Color.clear
                     }
                 }
@@ -137,32 +190,34 @@ private struct FieldBackground: ViewModifier {
         let clock = injectedClock ?? ownClock
         let reducesMotion = reducesMotionOverride ?? systemReducesMotion
         if visible, case let .heat(level) = figure {
+            let target = FieldShape(level: level.position, vigor: figure.vigor, sources: uniforms.sources)
             if snapshotRendering || reducesMotion {
-                heat(level, uniforms, time: (snapshotRendering ? Updraft.Field.snapshotTime : Updraft.Field.stillTime) * figure.rate)
+                let _ = clock.stop()
+                heat(target, uniforms.calm, time: (snapshotRendering ? Updraft.Field.snapshotTime : Updraft.Field.stillTime) * figure.rate)
             } else {
                 TimelineView(.animation(minimumInterval: 1 / Updraft.Field.framesPerSecond, paused: mode != .live)) { context in
-                    heat(level, uniforms, time: mode == .live ? clock.advance(to: context.date, rate: figure.rate) : clock.hold())
+                    let shape = mode == .live ? clock.advance(to: context.date, toward: target) : clock.hold(at: target)
+                    heat(shape, uniforms.calm, time: clock.time)
                 }
                 .animation(.easeOut(duration: 0.6), value: mode)
             }
         } else {
-            let _ = clock.hold()
+            let _ = clock.stop()
             Updraft.ground.color
         }
     }
 
-    private func heat(_ level: HeatLevel, _ uniforms: FieldUniforms, time: Double) -> HeatSurface {
-        HeatSurface(level: level.position, vigor: figure.vigor, time: time, dim: mode.dim, saturation: mode.saturation, uniforms: uniforms)
+    private func heat(_ shape: FieldShape, _ calm: [Float], time: Double) -> HeatSurface {
+        HeatSurface(shape: shape, calm: calm, time: time, dim: mode.dim, saturation: mode.saturation)
     }
 }
 
 private struct HeatSurface: View, Animatable {
-    let level: Double
-    let vigor: Double
+    let shape: FieldShape
+    let calm: [Float]
     let time: Double
     var dim: Double
     var saturation: Double
-    let uniforms: FieldUniforms
 
     nonisolated var animatableData: AnimatablePair<Double, Double> {
         get { AnimatablePair(dim, saturation) }
@@ -176,9 +231,9 @@ private struct HeatSurface: View, Animatable {
     private var shader: Shader {
         let ground = Updraft.ground.floats
         var shader = ShaderLibrary.updraftHeat(
-            .boundingRect, .float(time), .float(level), .float(vigor), .float(dim), .float(saturation),
+            .boundingRect, .float(time), .float(shape.level), .float(shape.vigor), .float(dim), .float(saturation),
             .float3(ground[0], ground[1], ground[2]),
-            .floatArray(Updraft.heat.uniform), .floatArray(uniforms.sources), .floatArray(uniforms.calm))
+            .floatArray(Updraft.heat.uniform), .floatArray(shape.sources), .floatArray(calm))
         // The shader adds its own grain; a second dither would make fixed-time renders differ.
         shader.dithersColor = false
         return shader

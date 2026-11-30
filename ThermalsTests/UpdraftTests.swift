@@ -83,19 +83,27 @@ struct UpdraftTests {
     @Test func clockMovesOnlyForNewFramesAndNotWhileHeld() {
         let clock = FieldClock()
         let start = Date(timeIntervalSinceReferenceDate: 0)
-        let origin = clock.advance(to: start, rate: 1)
+        let shape = FieldShape(level: 0.5, vigor: 0.6, sources: [])
+        // The spec's 0.22 + 1.05 * vigor.
+        let rate = 0.85
+        func time(at seconds: Double) -> Double {
+            _ = clock.advance(to: start.addingTimeInterval(seconds), toward: shape)
+            return clock.time
+        }
+        let origin = time(at: 0)
         #expect(clock.ticks == 1)
-        #expect(clock.advance(to: start, rate: 1) == origin)
+        #expect(time(at: 0) == origin)
         #expect(clock.ticks == 1, "The same frame must not count twice")
-        let frame: Double = clock.advance(to: start.addingTimeInterval(1.0 / 30), rate: 0.5) - origin
-        #expect(abs(frame - 0.5 / 30) < 1e-9)
-        let hitch: Double = clock.advance(to: start.addingTimeInterval(5), rate: 1) - origin
-        #expect(abs(hitch - frame - 0.1) < 1e-9, "A stalled frame must not jump the field forward")
-        let held: Double = clock.hold() - origin
-        let reopened: Double = clock.advance(to: start.addingTimeInterval(3_600), rate: 1) - origin
-        #expect(held == hitch)
-        #expect(reopened == hitch, "Time the popover spent closed must not reach the shader")
-        #expect(clock.ticks == 4)
+        let frame: Double = time(at: 1.0 / 30) - origin
+        #expect(abs(frame - rate / 30) < 1e-9)
+        let hitch: Double = time(at: 5) - origin
+        #expect(abs(hitch - frame - rate * 0.1) < 1e-9, "A stalled frame must not jump the field forward")
+        _ = clock.hold(at: shape)
+        #expect(clock.time - origin == hitch)
+        #expect(time(at: 3_600) - origin == hitch, "Time the field spent held must not reach the shader")
+        clock.stop()
+        #expect(time(at: 7_200) - origin == hitch, "Time the popover spent closed must not reach the shader")
+        #expect(clock.ticks == 5)
     }
 
     @Test func heatFigureIsCalmWhenCoolAndViolentWhenHot() {
@@ -183,8 +191,10 @@ struct UpdraftTests {
             let view = popover(monitor, board, settings: settings)
             try write(try render(view), "popover-\(name)")
             let field = try render(view.environment(\.inkAudit, audit))
-            #expect(audit.samples.count == 7, "\(name): three tabs, the gear, the freshness text and both halves of Quit")
-            for sample in audit.samples {
+            let shellInk = "\(name): three tabs, the gear, the freshness text and both halves of Quit"
+            if board == .heat && !settings { #expect(audit.samples.count > 7, "\(shellInk), and the HEAT board's own") }
+            else { #expect(audit.samples.count == 7, "\(shellInk)") }
+            for sample in audit.samples where !sample.edged {
                 let ratio = worstContrast(of: sample.ink, on: field, in: sample.frame)
                 #expect(ratio >= 4.5, "\(name): ink at \(sample.frame) reaches only \(ratio):1")
             }
@@ -217,7 +227,7 @@ struct UpdraftTests {
         defer { defaults.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain) }
         // The argument domain outranks saved preferences and is never written to disk.
         func shellInk(_ enabled: Bool) throws -> Int {
-            defaults.setVolatileDomain(arguments.merging([Updraft.defaultsKey: enabled]) { $1 }, forName: UserDefaults.argumentDomain)
+            defaults.setVolatileDomain(arguments.merging([Updraft.defaultsKey: enabled, "board": BoardKind.cpu.rawValue]) { $1 }, forName: UserDefaults.argumentDomain)
             let audit = InkAudit()
             _ = try render(PopoverView(monitor: PreviewMonitors.hot()).environment(\.snapshotRendering, true).environment(\.inkAudit, audit))
             return audit.samples.count
@@ -282,10 +292,11 @@ struct UpdraftTests {
 
     // MARK: Helpers
 
-    private func popover(_ monitor: Monitor, _ board: BoardKind, settings: Bool = false, height: CGFloat = 768,
-                         updraft: Bool = true, snapshot: Bool = true) -> some View {
-        PopoverView(monitor: monitor, pinnedBoard: board, pinnedUnit: .celsius, previewSettings: settings,
-                    previewUpdraft: updraft, previewHeight: height)
+    func popover(_ monitor: Monitor, _ board: BoardKind, settings: Bool = false, height: CGFloat = 768,
+                 unit: TemperatureUnit = .celsius, open: Set<HeatSection> = [], updater: Updater? = nil,
+                 updraft: Bool = true, snapshot: Bool = true) -> some View {
+        PopoverView(monitor: monitor, updater: updater, pinnedBoard: board, pinnedUnit: unit, previewSettings: settings,
+                    previewUpdraft: updraft, previewOpen: open, previewHeight: height)
             .environment(\.snapshotRendering, snapshot)
     }
 
@@ -296,13 +307,19 @@ struct UpdraftTests {
         } updateRow: {
             EmptyView()
         }
+        .overlay(alignment: .bottom) {
+            HStack(spacing: 30) {
+                ForEach([44.0, 36, 28, 20, 14], id: \.self) { Color.clear.frame(width: $0, height: 1).fieldSource(weight: $0 / 50) }
+            }
+            .padding(.bottom, 42)
+        }
         .frame(width: Board.popoverWidth)
         .fieldBackground(.heat(HeatLevel(celsius: 97)))
         .environment(\.colorScheme, .dark)
         .environment(\.snapshotRendering, true)
     }
 
-    private func render(_ view: some View) throws -> NSBitmapImageRep {
+    func render(_ view: some View) throws -> NSBitmapImageRep {
         let renderer = ImageRenderer(content: view)
         renderer.scale = 2
         return NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
@@ -312,7 +329,7 @@ struct UpdraftTests {
 
     /// ImageRenderer output shifts early (#97): once about a second into a process, and a shader field once more at its third render.
     /// Warm the view up past both, then compare only what follows.
-    private func settled(_ view: some View) async throws -> NSBitmapImageRep {
+    func settled(_ view: some View) async throws -> NSBitmapImageRep {
         if !Self.processHasSettled {
             _ = try render(view)
             try await Task.sleep(for: .milliseconds(1_500))
@@ -322,18 +339,18 @@ struct UpdraftTests {
         return try render(view)
     }
 
-    private func bytes(_ bitmap: NSBitmapImageRep) throws -> Data {
+    func bytes(_ bitmap: NSBitmapImageRep) throws -> Data {
         try #require(bitmap.cgImage?.dataProvider?.data) as Data
     }
 
-    private func write(_ bitmap: NSBitmapImageRep, _ name: String) throws {
+    func write(_ bitmap: NSBitmapImageRep, _ name: String) throws {
         guard let directory = Self.directory else { return }
         try #require(bitmap.representation(using: .png, properties: [:]))
             .write(to: URL(fileURLWithPath: directory).appendingPathComponent("updraft-\(name).png"))
     }
 
     /// Red, green and blue of every pixel under `rect`, given in points from the top left.
-    private func pixels(_ bitmap: NSBitmapImageRep, in rect: CGRect) -> [[Double]] {
+    func pixels(_ bitmap: NSBitmapImageRep, in rect: CGRect) -> [[Double]] {
         let scale = CGFloat(bitmap.pixelsWide) / Board.popoverWidth
         var sample = [UInt](repeating: 0, count: bitmap.samplesPerPixel)
         var result: [[Double]] = []
@@ -351,11 +368,11 @@ struct UpdraftTests {
         return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
     }
 
-    private func peakLuminance(_ bitmap: NSBitmapImageRep, in rect: CGRect) -> Double {
+    func peakLuminance(_ bitmap: NSBitmapImageRep, in rect: CGRect) -> Double {
         pixels(bitmap, in: rect).map { Self.luminance($0[0], $0[1], $0[2]) }.max() ?? 0
     }
 
-    private func meanLuminance(_ bitmap: NSBitmapImageRep, in rect: CGRect) -> Double {
+    func meanLuminance(_ bitmap: NSBitmapImageRep, in rect: CGRect) -> Double {
         let values = pixels(bitmap, in: rect).map { Self.luminance($0[0], $0[1], $0[2]) }
         return values.reduce(0, +) / Double(max(1, values.count))
     }
@@ -368,8 +385,30 @@ struct UpdraftTests {
         Set(pixels(bitmap, in: rect).map { Int($0[0] * 255) << 16 | Int($0[1] * 255) << 8 | Int($0[2] * 255) }).count
     }
 
+    /// `worstContrast` for text with its own dark edge: the pixels its glyphs cover and those within 1.5 points of them.
+    func worstEdgedContrast(of ink: Updraft.Ink, drawn: NSBitmapImageRep, on field: NSBitmapImageRep, in frame: CGRect) -> (ratio: Double, covered: Int) {
+        let scale = CGFloat(field.pixelsWide) / Board.popoverWidth
+        let box = frame.applying(CGAffineTransform(scaleX: scale, y: scale)).integral
+        let reach = Int(1.5 * scale)
+        var before = [UInt](repeating: 0, count: field.samplesPerPixel), after = before
+        var near = Set<[Int]>()
+        var covered = 0
+        for y in Int(box.minY)..<Int(box.maxY) {
+            for x in Int(box.minX)..<Int(box.maxX) {
+                field.getPixel(&before, atX: x, y: y)
+                drawn.getPixel(&after, atX: x, y: y)
+                // Ink only ever brightens a channel; its shadow only darkens them.
+                guard zip(after, before).prefix(3).contains(where: { Int($0) - Int($1) > 50 }) else { continue }
+                covered += 1
+                for dy in -reach...reach { for dx in -reach...reach where dx * dx + dy * dy <= reach * reach { near.insert([x + dx, y + dy]) } }
+            }
+        }
+        let worst = near.map { worstContrast(of: ink, on: field, in: CGRect(x: CGFloat($0[0]) / scale, y: CGFloat($0[1]) / scale, width: 0.5 / scale, height: 0.5 / scale)) }
+        return (worst.min() ?? 0, covered)
+    }
+
     /// The spec's audit: the ink, composited over each field pixel behind it, against that pixel.
-    private func worstContrast(of ink: Updraft.Ink, on field: NSBitmapImageRep, in frame: CGRect) -> Double {
+    func worstContrast(of ink: Updraft.Ink, on field: NSBitmapImageRep, in frame: CGRect) -> Double {
         pixels(field, in: frame).map { pixel in
             func over(_ channel: Double, _ under: Double) -> Double { channel * ink.opacity + under * (1 - ink.opacity) }
             let text = Self.luminance(over(ink.rgb.red, pixel[0]), over(ink.rgb.green, pixel[1]), over(ink.rgb.blue, pixel[2]))

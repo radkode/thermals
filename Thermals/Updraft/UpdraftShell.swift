@@ -6,13 +6,16 @@ struct UpdraftShell<Content: View, UpdateRow: View>: View {
     let settingsOpen: Bool
     let toggleSettings: () -> Void
     let freshness: String
+    /// Reads again when the reading is stale.
+    var retry: (name: String, action: () -> Void)?
+    var contentSpacing: CGFloat = 12
     @ViewBuilder var content: Content
     @ViewBuilder var updateRow: UpdateRow
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             tabs
-            content.padding(.top, 12)
+            content.padding(.top, contentSpacing)
             updateRow.padding(.top, 8)
             footer
         }
@@ -67,6 +70,15 @@ struct UpdraftShell<Content: View, UpdateRow: View>: View {
             Text(freshness)
                 .ink(.tertiary)
                 .help("Age of the last successful reading on this board. Each source reports its own failures.")
+            if let retry {
+                Hover { hovering in
+                    Button(action: retry.action) {
+                        Text("Retry").fontWeight(.semibold).ink(hovering ? .primary : .secondary).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(retry.name)
+                }
+            }
             Spacer(minLength: 12)
             Hover { hovering in
                 Button { NSApplication.shared.terminate(nil) } label: {
@@ -85,18 +97,9 @@ struct UpdraftShell<Content: View, UpdateRow: View>: View {
         .calm(.footer)
         .padding(.top, 11)
         .overlay(alignment: .top) {
-            Rectangle().fill(Updraft.Ink.hairline.color).frame(height: 1).overlay { pilotSources }
+            Rectangle().fill(Updraft.Ink.hairline.color).frame(height: 1)
         }
-        .padding(.top, 12)
-    }
-
-    /// Stand-ins along the footer rule until the HEAT board marks its process rows as sources (#90, S4).
-    private var pilotSources: some View {
-        HStack(spacing: 0) {
-            ForEach(Array([(44.0, 0.9), (36.0, 0.7), (28.0, 0.5), (20.0, 0.35), (14.0, 0.2)].enumerated()), id: \.offset) { _, source in
-                Color.clear.frame(width: source.0).fieldSource(weight: source.1).frame(maxWidth: .infinity)
-            }
-        }
+        .padding(.top, 8)
     }
 }
 
@@ -126,14 +129,5 @@ extension BoardKind {
         case .cpu: "CPU"
         case .ram: "Memory"
         }
-    }
-}
-
-private struct Hover<Content: View>: View {
-    @ViewBuilder let content: (Bool) -> Content
-    @State private var hovering = false
-
-    var body: some View {
-        content(hovering).onHover { hovering = $0 }
     }
 }

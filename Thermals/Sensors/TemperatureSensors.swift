@@ -6,6 +6,9 @@ struct SensorReading: Identifiable, Equatable {
     let celsius: Double
 
     var label: String { SensorLabels.label(for: name) }
+    var title: String { SensorLabels.title(for: name) }
+    /// CPU bands apply to these sensors only.
+    var isCPUDie: Bool { name.hasPrefix("PMU tdie") }
 }
 
 enum TemperatureSensors {
