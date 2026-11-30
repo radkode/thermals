@@ -15,6 +15,8 @@ struct DailyPeak: Codable, Equatable {
     static let attributionWindow: TimeInterval = 60
     static let storageKey = "dailyPeak"
 
+    func isToday(at now: Date, calendar: Calendar = .current) -> Bool { calendar.isDate(date, inSameDayAs: now) }
+
     /// A new day starts a new peak. Within a day the peak moves only when the displayed whole degree rises, keeping the time it
     /// first reached that degree. A culprit sampled within `attributionWindow` carries over until a fresh sample, since a
     /// climbing peak is usually one workload; an older one is dropped.

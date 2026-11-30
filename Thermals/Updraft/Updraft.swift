@@ -39,6 +39,8 @@ enum Updraft {
         static let tertiary = Ink(opacity: 0.64)
         static let hairline = Ink(opacity: 0.12)
         static let pressed = Ink(opacity: 0.12)
+        static let outline = Ink(opacity: 0.28)
+        static let outlineHover = Ink(opacity: 0.6)
 
         var color: Color { rgb.color.opacity(opacity) }
     }
@@ -77,6 +79,9 @@ enum Updraft {
         (1, RGB(255, 64, 56)),
     ])
 
+    /// A bar whose figure is off.
+    static let unlit = RGB(91, 94, 99)
+
     /// CPU load, as text ink and as the bolt's light.
     static let volt = Ramp([(0, RGB(150, 140, 255)), (0.5, RGB(200, 190, 255)), (1, RGB(245, 242, 255))])
     static let voltField = Ramp([(0, RGB(unit: 0.36, 0.30, 0.95)), (0.5, RGB(unit: 0.72, 0.66, 1)), (1, RGB(unit: 0.95, 0.93, 1))])
@@ -100,8 +105,13 @@ enum Updraft {
         .system(size: size.rawValue, weight: weight).monospacedDigit()
     }
 
+    /// How bars and rows move to a new reading.
+    static let settle = Animation.timingCurve(0.16, 1, 0.3, 1, duration: 0.9)
+
     enum Field {
         static let framesPerSecond = 30.0
+        /// How fast a live figure closes on a new reading, per second: about a second to arrive.
+        static let easing = 4.0
         /// The spec's `?freeze=47`: the frame every snapshot holds.
         static let snapshotTime = 47.0
         /// The frame Reduce Motion holds.

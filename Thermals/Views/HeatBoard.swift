@@ -95,7 +95,7 @@ struct HeatBoard: View {
     }
 
     private var todaysPeak: DailyPeak? {
-        monitor.dailyPeak.flatMap { Calendar.current.isDate($0.date, inSameDayAs: now) ? $0 : nil }
+        monitor.dailyPeak.flatMap { $0.isToday(at: now) ? $0 : nil }
     }
 
     /// A departure: when, the busiest process then, and how hot.
@@ -156,7 +156,14 @@ private struct FanBoard: View {
             FlapText(text: rpm, cells: Self.rpmCells, ink: ink, alignment: .trailing)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Fan \(fan.id), \(fan.rpm.map { "\(Int($0.rounded())) RPM" } ?? "unavailable")\(level.map { ", \($0.band.usageTitle.lowercased()) speed" } ?? "")")
+        .accessibilityLabel(fan.spoken)
+    }
+}
+
+extension FanReading {
+    var spoken: String {
+        let speed = fraction.map { ", \(HeatLevel(loadPercent: ($0 * 100).rounded()).band.usageTitle.lowercased()) speed" }
+        return "Fan \(id), \(rpm.map { "\(Int($0.rounded())) RPM" } ?? "unavailable")\(speed ?? "")"
     }
 }
 
@@ -191,7 +198,7 @@ struct SensorBoard: View {
     private func row(_ sensor: SensorReading) -> some View {
         let level = HeatLevel(celsius: sensor.celsius.rounded())
         let band = level.band
-        let isCPU = sensor.name.hasPrefix("PMU tdie")
+        let isCPU = sensor.isCPUDie
         let ink = isCPU ? Board.heat(level) : Board.steelLight
         return columns(
             Lamp(lit: isCPU && band >= .hot, color: ink),

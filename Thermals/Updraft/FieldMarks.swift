@@ -9,6 +9,19 @@ struct CalmZone: Hashable {
     static let tabs = CalmZone(id: 0, strength: 0.12)
     static let settingsToggle = CalmZone(id: 1, strength: 0.2)
     static let footer = CalmZone(id: 2, strength: 0.12)
+    static let reading = CalmZone(id: 3, strength: 0.5)
+    static let caption = CalmZone(id: 4, strength: 0.04)
+    static let history = history(strength: 0.82)
+    static let historyStart = CalmZone(id: 6, strength: 0.04)
+    static let historyRange = CalmZone(id: 7, strength: 0.03)
+    static let historyEnd = CalmZone(id: 8, strength: 0.04)
+    static let names = CalmZone(id: 9, strength: 0.06)
+    static let values = CalmZone(id: 10, strength: 0.06)
+    static let leading = CalmZone(id: 11, strength: 0.05)
+    static let trailing = CalmZone(id: 12, strength: 0.05)
+
+    /// A message where the chart would be needs a quieter field than the chart does.
+    static func history(strength: Double) -> CalmZone { CalmZone(id: 5, strength: strength) }
 }
 
 /// What a view tells the field behind it: where text sits, and where a figure rises from.

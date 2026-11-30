@@ -17,6 +17,7 @@ struct PopoverView: View {
     var previewNotification: NotificationAccess = .allowed
     var previewAlerts = HeatAlertsSetting.on
     var previewUpdraft = false
+    var previewOpen: Set<HeatSection> = []
     var previewHeight: CGFloat = 768
     var previewDate: Date = PreviewMonitors.referenceDate
 
@@ -28,6 +29,8 @@ struct PopoverView: View {
     @State private var launchStatus = SMAppService.Status.notRegistered
     @State private var loginError = false
     @State private var showsSettings = false
+    /// Kept here because `ViewThatFits` swaps the board for a scrolling copy when an open section overflows.
+    @State private var openSections: Set<HeatSection> = []
     @State private var notificationAccess = NotificationAccess.checking
     @State private var notificationError = false
     @State private var screenHeight: CGFloat = 800
@@ -41,8 +44,8 @@ struct PopoverView: View {
     private var updraft: Bool { preview ? previewUpdraft : updraftEnabled }
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-            let now = preview ? previewDate : context.date
+        clocked { date in
+            let now = preview ? previewDate : date
             let height = preview ? previewHeight : Board.panelHeight(available: screenHeight)
             ViewThatFits(in: .vertical) {
                 shell(at: now) { content }
@@ -78,11 +81,21 @@ struct PopoverView: View {
         }
     }
 
+    @ViewBuilder private func clocked(@ViewBuilder content: @escaping (Date) -> some View) -> some View {
+        if updraft {
+            SecondClock(running: panelIsVisible, content: content)
+        } else {
+            TimelineView(.periodic(from: .now, by: 1)) { content($0.date) }
+        }
+    }
+
     @ViewBuilder private func shell(at now: Date, @ViewBuilder content: () -> some View) -> some View {
         let selection = Binding(get: { board }, set: { storedBoard = $0; showsSettings = false })
         if updraft {
             UpdraftShell(board: selection, settingsOpen: settingsOpen, toggleSettings: { showsSettings.toggle() },
-                         freshness: settingsOpen ? "⌘, Settings" : Updraft.freshness(readingState, board: board, at: now, interval: monitor.rate.seconds)) {
+                         freshness: settingsOpen ? "⌘, Settings" : Updraft.freshness(readingState, board: board, at: now, interval: monitor.rate.seconds),
+                         retry: showsUpdraftHeat && fieldMode(at: now) == .held ? ("Retry CPU temperature reading", { Task { await monitor.refresh() } }) : nil,
+                         contentSpacing: showsUpdraftHeat ? 6 : 12) {
                 content()
             } updateRow: {
                 if let version = updater?.available { updateRow(version) }
@@ -101,8 +114,10 @@ struct PopoverView: View {
     /// HEAT has the only figure so far; CPU, RAM and Settings stay on the bare ground.
     private var figure: FieldFigure {
         guard board == .heat, !settingsOpen, let celsius = monitor.cpuTemperature else { return .none }
-        return .heat(HeatLevel(celsius: celsius))
+        return .heat(HeatLevel(celsius: celsius.rounded()))
     }
+
+    private var showsUpdraftHeat: Bool { updraft && board == .heat && !settingsOpen }
 
     private func fieldMode(at now: Date) -> FieldMode {
         guard readingState.sampledAt != nil else { return .off }
@@ -138,6 +153,9 @@ struct PopoverView: View {
         if settingsOpen { settings }
         else {
             switch board {
+            case .heat where updraft:
+                UpdraftHeatBoard(monitor: monitor, open: Binding(get: { preview ? previewOpen : openSections }, set: { openSections = $0 }),
+                                 visible: panelIsVisible) { storedBoard = .cpu }
             case .heat: HeatBoard(monitor: monitor) { storedBoard = .cpu }
             case .cpu: CPUBoard(monitor: monitor)
             case .ram: RAMBoard(monitor: monitor)
@@ -268,9 +286,41 @@ struct PopoverView: View {
     private func updateSampling() { sample(settingsOpen || !panelIsVisible ? nil : board) }
     private func sample(_ board: BoardKind?) {
         guard !preview else { return }
-        monitor.samplesProcesses = board == .cpu
-        monitor.samplesHeatActivity = board == .heat
-        monitor.samplesAppMemory = board == .ram
+        let sampling = BoardSampling(board, updraft: updraft)
+        monitor.samplesProcesses = sampling.processes
+        monitor.samplesHeatActivity = sampling.heatActivity
+        monitor.samplesAppMemory = sampling.appMemory
+    }
+}
+
+/// What the open board needs sampled; nil when none is open.
+struct BoardSampling: Equatable {
+    let processes: Bool
+    let heatActivity: Bool
+    let appMemory: Bool
+
+    init(_ board: BoardKind?, updraft: Bool) {
+        // Updraft's HEAT lists processes, and that sample already reports the busiest one.
+        processes = board == .cpu || (updraft && board == .heat)
+        heatActivity = board == .heat && !updraft
+        appMemory = board == .ram
+    }
+}
+
+/// The time to the second while `running`. A periodic `TimelineView` would do, but SwiftUI rechecks everything inside one
+/// on every frame of an animation beneath it, which doubled the cost of the field.
+private struct SecondClock<Content: View>: View {
+    let running: Bool
+    @ViewBuilder let content: (Date) -> Content
+    @State private var now = Date.now
+
+    var body: some View {
+        content(now).task(id: running) {
+            while running, !Task.isCancelled {
+                now = .now
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
     }
 }
 

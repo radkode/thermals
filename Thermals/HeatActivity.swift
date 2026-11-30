@@ -4,7 +4,9 @@ struct HeatActivity: Equatable {
     let process: ProcessLoad?
     let date: Date
 
-    func isFresh(at now: Date) -> Bool { (0...45).contains(now.timeIntervalSince(date)) }
+    func isFresh(at now: Date) -> Bool { Self.isFresh(date, at: now) }
+
+    static func isFresh(_ date: Date, at now: Date) -> Bool { (0...45).contains(now.timeIntervalSince(date)) }
 
     static func shouldSample(celsius: Double?, pressure: ProcessInfo.ThermalState, trend: TemperatureTrend?, visible: Bool) -> Bool {
         visible || (celsius ?? 0) >= 75 || pressure == .serious || pressure == .critical || trend == .rising

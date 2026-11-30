@@ -26,9 +26,7 @@ struct SessionReceiptView: View {
                             BoardNote("Copies measurements only, without process names.")
                             Spacer(minLength: 0)
                             FlapButton(title: copied ? "COPIED" : "COPY", accessibilityName: "Copy the session receipt") {
-                                let pasteboard = NSPasteboard.general
-                                pasteboard.clearContents()
-                                copied = pasteboard.setString(receipt.receipt(unit: unit), forType: .string)
+                                copied = receipt.copyReceipt(unit: unit)
                             }
                         }
                     } label: {
@@ -42,7 +40,17 @@ struct SessionReceiptView: View {
                 }
             }
         }
-        .help("Start before a build or render and stop afterward for a local receipt. Measures the whole Mac and retains the latest completed session. Missing intervals are not estimated.")
+        .help(ThermalSession.help)
         .onChange(of: monitor.sessions.last) { _, _ in copied = false }
+    }
+}
+
+extension ThermalSession {
+    static let help = "Start before a build or render and stop afterward for a local receipt. Measures the whole Mac and retains the latest completed session. Missing intervals are not estimated."
+
+    /// Whether the receipt reached the clipboard.
+    func copyReceipt(unit: TemperatureUnit) -> Bool {
+        NSPasteboard.general.clearContents()
+        return NSPasteboard.general.setString(receipt(unit: unit), forType: .string)
     }
 }

@@ -22,7 +22,7 @@ enum ReadingState: Equatable {
 @Observable
 final class Monitor {
     /// How far back the LAST 3 MIN meters reach, whatever the sampling rate.
-    static let historyWindow: TimeInterval = 180
+    nonisolated static let historyWindow: TimeInterval = 180
 
     private(set) var cpuTemperature: Double?
     private(set) var cpuLoad: Double?
@@ -144,6 +144,7 @@ final class Monitor {
         powerSource: PowerSourceReading? = nil,
         sessions: ThermalSessions = ThermalSessions(),
         sampledAt: Date? = nil,
+        temperatureState: ReadingState? = nil,
         processState: ReadingState? = nil,
         appMemoryState: ReadingState? = nil,
         fanState: ReadingState? = nil,
@@ -171,7 +172,7 @@ final class Monitor {
         self.powerSource = powerSource
         self.sessions = sessions
         let now = sampledAt ?? history.last?.date ?? loadHistory.last?.date ?? memoryHistory.last?.date ?? Date.now
-        temperatureState = cpuTemperature == nil ? .unavailable : .available(now)
+        self.temperatureState = temperatureState ?? (cpuTemperature == nil ? .unavailable : .available(now))
         cpuState = cpuLoad == nil ? .unavailable : .available(now)
         memoryState = memory == nil ? .unavailable : .available(now)
         self.fanState = fanState ?? .available(now)

@@ -9,9 +9,9 @@ struct HeatEpisodeRow: View {
             DisclosureGroup {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(([recorder.current].compactMap { $0 } + recorder.recent)) { item in
-                        BoardNote(description(item))
+                        BoardNote(item.summary(unit: unit))
                     }
-                    BoardNote("Pressure time counts intervals observed as serious or critical at both ends. Activity is not proof of heat causation.")
+                    BoardNote(HeatEpisode.summaryNote)
                 }.padding(.top, 6)
             } label: {
                 HStack(spacing: 6) {
@@ -23,14 +23,19 @@ struct HeatEpisodeRow: View {
                 }
             }
             .tint(Board.steelLight)
-            .help("Inspect recent heat episodes. Starts at 85°C or serious pressure; ends after 30 seconds below 75°C without serious pressure. Up to eight completed episodes are kept on this Mac.")
+            .help(HeatEpisode.help)
         }
     }
+}
 
-    private func description(_ episode: HeatEpisode) -> String {
-        let power = episode.systemWatts.map { " Peak system \(Format.watts($0))." } ?? ""
-        let gpu = episode.gpuWatts.map { " Peak GPU \(Format.watts($0))." } ?? ""
-        let activity = episode.topCPU.map { " Top CPU sampled: \($0)." } ?? ""
-        return "\(Format.clock(episode.startedAt)) · \(Format.duration(episode.duration)) observed · peak \(episode.peak.map { Format.degrees($0, unit: unit) } ?? "unavailable"). Serious/critical pressure: \(Format.duration(episode.pressureSeconds)).\(power)\(gpu)\(activity)\(episode.interrupted ? " Recording interrupted; unobserved time excluded." : "")"
+extension HeatEpisode {
+    static let help = "Inspect recent heat episodes. Starts at 85°C or serious pressure; ends after 30 seconds below 75°C without serious pressure. Up to eight completed episodes are kept on this Mac."
+    static let summaryNote = "Pressure time counts intervals observed as serious or critical at both ends. Activity is not proof of heat causation."
+
+    func summary(unit: TemperatureUnit) -> String {
+        let power = systemWatts.map { " Peak system \(Format.watts($0))." } ?? ""
+        let gpu = gpuWatts.map { " Peak GPU \(Format.watts($0))." } ?? ""
+        let activity = topCPU.map { " Top CPU sampled: \($0)." } ?? ""
+        return "\(Format.clock(startedAt)) · \(Format.duration(duration)) observed · peak \(peak.map { Format.degrees($0, unit: unit) } ?? "unavailable"). Serious/critical pressure: \(Format.duration(pressureSeconds)).\(power)\(gpu)\(activity)\(interrupted ? " Recording interrupted; unobserved time excluded." : "")"
     }
 }

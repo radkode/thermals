@@ -49,6 +49,55 @@ enum PreviewMonitors {
                        powerSource: source.powerSource, sessions: sessions, sampledAt: referenceDate)
     }
 
+    /// The redesign spec's "Burning" sample, read `age` seconds ago; `sampled` false leaves the process list unsampled.
+    static func burning(age: TimeInterval = 0, sampled: Bool = true, recording: Bool = false) -> Monitor {
+        let read = referenceDate.addingTimeInterval(-age)
+        let history = (0..<30).map { index -> TimedValue in
+            let t = Double(index) / 29
+            let eased: Double = t * t * (3 - 2 * t)
+            let value: Double = index == 29 ? 97 : 66 + 31 * eased + sin(Double(index) * 1.9)
+            return TimedValue(date: read.addingTimeInterval(Double(index - 29) * 6), value: value)
+        }
+        let offsets: [(String, Double)] = [
+            ("gas gauge battery", 58), ("PMU tdie2", 84), ("PMU tdie3", 93), ("PMU tdie5", 79), ("PMU tdie6", 97),
+            ("PMU tdie9", 88), ("PMU tdev1", 75), ("SOC MTR Temp Sensor0", 70), ("NAND CH0 temp", 65),
+        ]
+        let processes = [("Xcode", 298.0), ("swift-frontend", 230), ("Google Chrome", 86), ("Music", 43), ("Slack", 19)]
+            .map { ProcessLoad(name: $0.0, percent: $0.1) }
+        var episodes = HeatEpisodeRecorder()
+        for seconds in stride(from: -360.0, through: 0, by: 10) {
+            episodes.observe(at: read.addingTimeInterval(seconds), celsius: seconds == -180 ? 99 : 95, pressure: .serious,
+                             systemWatts: 52, gpuWatts: 12, activity: HeatActivity(process: processes[0], date: read.addingTimeInterval(seconds)))
+        }
+        var sessions = ThermalSessions()
+        sessions.start(at: read.addingTimeInterval(-1_080))
+        for seconds in stride(from: -1_080.0, through: 0, by: 10) {
+            sessions.observe(at: read.addingTimeInterval(seconds), celsius: 99, pressure: .serious, watts: 45)
+        }
+        if !recording { sessions.finish() }
+        return Monitor(
+            sensors: offsets.enumerated().map { SensorReading(id: $0.offset, name: $0.element.0, celsius: $0.element.1) },
+            cpuLoad: 0.97, thermalState: .serious, history: history, processes: sampled ? processes : [],
+            fans: [FanReading(id: 1, rpm: 5600, minimum: 1350, maximum: 5900), FanReading(id: 2, rpm: 5800, minimum: 1350, maximum: 5900)],
+            systemPower: 52, gpuPower: 12,
+            dailyPeak: DailyPeak(celsius: 99, date: read.addingTimeInterval(-180), culprit: "Xcode"),
+            episodes: episodes, powerSource: PowerSourceReading(state: .charging, adapterWatts: 96), sessions: sessions,
+            sampledAt: read, processState: sampled ? nil : .loading)
+    }
+
+    static func firstReading() -> Monitor {
+        Monitor(sensors: [], cpuLoad: nil, thermalState: .nominal, history: [], sampledAt: referenceDate,
+                temperatureState: .loading, processState: .loading, fanState: .loading)
+    }
+
+    /// Everything but the temperature, which is `state`.
+    static func withoutTemperature(_ state: ReadingState) -> Monitor {
+        let source = burning()
+        return Monitor(sensors: source.sensors.filter { !$0.name.hasPrefix("PMU") }, cpuLoad: source.cpuLoad, thermalState: .fair, history: [],
+                       processes: source.processes, fans: source.fans, systemPower: 52, gpuPower: 12,
+                       powerSource: source.powerSource, sampledAt: referenceDate, temperatureState: state)
+    }
+
     static func lowTemperatureCritical() -> Monitor { make(peak: 45, load: 0.2, state: .critical, memoryUsed: 0.93, pressure: .normal) }
 
     static func missingTemperatureCritical() -> Monitor {
@@ -141,6 +190,7 @@ enum PreviewMonitors {
 
 #Preview("Heat, cool") { PopoverView(monitor: PreviewMonitors.cool(), pinnedBoard: .heat) }
 #Preview("Heat, hot") { PopoverView(monitor: PreviewMonitors.hot(), pinnedBoard: .heat) }
+#Preview("Updraft heat") { PopoverView(monitor: PreviewMonitors.burning(), pinnedBoard: .heat, previewUpdraft: true) }
 #Preview("CPU, cool") { PopoverView(monitor: PreviewMonitors.cool(), pinnedBoard: .cpu) }
 #Preview("CPU, hot") { PopoverView(monitor: PreviewMonitors.hot(), pinnedBoard: .cpu) }
 #Preview("RAM, cool") { PopoverView(monitor: PreviewMonitors.cool(), pinnedBoard: .ram) }

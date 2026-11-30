@@ -1,0 +1,231 @@
+import AppKit
+import SwiftUI
+import Testing
+@testable import Thermals
+
+/// The Updraft HEAT board.
+extension UpdraftTests {
+    private struct HeatState {
+        let name: String
+        let monitor: Monitor
+        var unit = TemperatureUnit.celsius
+        var open: Set<HeatSection> = []
+        var updater: Updater?
+        var height: CGFloat = 768
+        var hasReading = true
+    }
+
+    private var heatStates: [HeatState] {
+        [
+            HeatState(name: "burning", monitor: PreviewMonitors.burning()),
+            HeatState(name: "fahrenheit", monitor: PreviewMonitors.burning(), unit: .fahrenheit),
+            HeatState(name: "cool", monitor: PreviewMonitors.cool()),
+            HeatState(name: "hot", monitor: PreviewMonitors.hot()),
+            HeatState(name: "stale", monitor: PreviewMonitors.burning(age: 42)),
+            HeatState(name: "long-stale", monitor: PreviewMonitors.stale()),
+            HeatState(name: "first-reading", monitor: PreviewMonitors.firstReading(), hasReading: false),
+            HeatState(name: "sampling", monitor: PreviewMonitors.burning(sampled: false)),
+            HeatState(name: "no-sensor", monitor: PreviewMonitors.withoutTemperature(.unavailable), hasReading: false),
+            HeatState(name: "failed", monitor: PreviewMonitors.withoutTemperature(.failed), hasReading: false),
+            HeatState(name: "nothing", monitor: PreviewMonitors.noSensors(), hasReading: false),
+            HeatState(name: "recording", monitor: PreviewMonitors.burning(recording: true)),
+            HeatState(name: "open", monitor: PreviewMonitors.burning(), open: [.sensors, .episodes, .receipt], height: 2000),
+            HeatState(name: "update", monitor: PreviewMonitors.burning(), updater: Updater(previewing: "0.6.0")),
+            HeatState(name: "critical", monitor: PreviewMonitors.lowTemperatureCritical()),
+            HeatState(name: "long-names", monitor: PreviewMonitors.largeMachine(), open: [.sensors], hasReading: false),
+        ]
+    }
+
+    // MARK: Rendering
+
+    @Test func heatTextKeepsContrastInEveryState() throws {
+        for state in heatStates {
+            let audit = InkAudit()
+            let view = popover(state.monitor, .heat, height: state.height, unit: state.unit, open: state.open, updater: state.updater)
+            let drawn = try render(view)
+            try write(drawn, "heat-\(state.name)")
+            let field = try render(view.environment(\.inkAudit, audit))
+            #expect(audit.samples.count > 20, "\(state.name): the board's text must be audited, not only the shell's")
+            let display = audit.samples.filter(\.edged)
+            #expect(display.count == (state.hasReading ? 2 : 0), "\(state.name): a reading is a number and its degree mark, and a missing one is neither")
+            for sample in display {
+                let (ratio, covered) = worstEdgedContrast(of: sample.ink, drawn: drawn, on: field, in: sample.frame)
+                #expect(covered > 300, "\(state.name): the glyphs must be found for this to measure anything")
+                #expect(ratio >= 4.5, "\(state.name): display ink at \(sample.frame) reaches only \(ratio):1")
+            }
+            let worst = audit.samples.filter { !$0.edged }
+                .map { (ratio: worstContrast(of: $0.ink, on: field, in: $0.frame), frame: $0.frame) }
+                .min { $0.ratio < $1.ratio }
+            let lowest = try #require(worst)
+            #expect(lowest.ratio >= 4.5, "\(state.name): ink at \(lowest.frame) reaches only \(lowest.ratio):1")
+            #expect(audit.samples.allSatisfy { $0.frame.minX >= 0 && $0.frame.maxX <= Board.popoverWidth }, "\(state.name): text must stay inside the popover")
+        }
+    }
+
+    @Test func burningHeatFitsALaptopAndOverflowScrolls() async throws {
+        let natural = try await settled(popover(PreviewMonitors.burning(), .heat, height: 2000))
+        let laptop = try await settled(popover(PreviewMonitors.burning(), .heat, height: 736))
+        #expect(natural.pixelsHigh <= 736 * 2, "HEAT is \(natural.pixelsHigh / 2) points")
+        #expect(try bytes(laptop) == bytes(natural))
+        let open: Set<HeatSection> = [.sensors, .episodes, .receipt]
+        #expect(try render(popover(PreviewMonitors.burning(), .heat, height: 2000, open: open)).pixelsHigh > 736 * 2)
+        #expect(try render(popover(PreviewMonitors.burning(), .heat, height: 736, open: open)).pixelsHigh == 736 * 2)
+        func texts(_ height: CGFloat, _ open: Set<HeatSection>) throws -> Int {
+            let audit = InkAudit()
+            _ = try render(popover(PreviewMonitors.burning(), .heat, height: height, open: open).environment(\.inkAudit, audit))
+            return audit.samples.count
+        }
+        let scrolled = try texts(736, open)
+        #expect(try scrolled == texts(2000, open), "Sections must stay open when the board starts to scroll")
+        #expect(try scrolled > texts(2000, []))
+    }
+
+    @Test func popoverKeepsItsHeightWhileProcessesAreSampled() throws {
+        let sampling = try render(popover(PreviewMonitors.burning(sampled: false), .heat))
+        #expect(try sampling.pixelsHigh == render(popover(PreviewMonitors.burning(), .heat)).pixelsHigh)
+        #expect(peakLuminance(sampling, in: CGRect(x: 120, y: 225, width: 160, height: 60)) > 0.05,
+                "The plume must show before its causes are known")
+    }
+
+    // MARK: Field
+
+    @Test func liveFieldEasesBetweenReadings() {
+        let clock = FieldClock()
+        let start = Date(timeIntervalSinceReferenceDate: 0)
+        let cool = FieldShape(level: 0.2, vigor: 0, sources: [200, 300, 10, 0.4])
+        let hot = FieldShape(level: 0.9, vigor: 1, sources: [200, 300, 90, 1, 180, 275, 40, 0.6])
+        #expect(clock.advance(to: start, toward: cool) == cool, "A field that has just appeared starts at its reading")
+
+        let first = clock.advance(to: start.addingTimeInterval(1.0 / 30), toward: hot)
+        #expect(first.level > 0.2 && first.level < 0.35, "A new reading must not step the level")
+        #expect(first.vigor > 0 && first.vigor < 0.2)
+        #expect(first.sources.count == 8)
+        #expect(first.sources[4...6] == [180, 275, 40], "A new source grows where it stands")
+        #expect(first.sources[7] < 0.1)
+
+        var shape = first
+        for frame in 2...90 { shape = clock.advance(to: start.addingTimeInterval(Double(frame) / 30), toward: hot) }
+        #expect(abs(shape.level - 0.9) < 0.001)
+        #expect(abs(shape.sources[7] - 0.6) < 0.001)
+
+        shape = clock.advance(to: start.addingTimeInterval(91.0 / 30), toward: cool)
+        #expect(shape.sources.count == 8, "A lost source fades instead of vanishing")
+        for frame in 92...200 { shape = clock.advance(to: start.addingTimeInterval(Double(frame) / 30), toward: cool) }
+        #expect(shape.sources.count == 4)
+
+        #expect(clock.hold(at: hot) == hot)
+        clock.stop()
+        #expect(clock.advance(to: start.addingTimeInterval(60), toward: cool) == cool, "A reopened field starts at its reading")
+    }
+
+    @Test func plumeRisesFromTheProcessRows() throws {
+        func area(_ processes: [ProcessLoad]) throws -> Double {
+            let source = PreviewMonitors.burning()
+            let monitor = Monitor(sensors: source.sensors, cpuLoad: 0.97, thermalState: .serious, history: source.history,
+                                  processes: processes, sampledAt: PreviewMonitors.referenceDate)
+            let field = try render(popover(monitor, .heat).environment(\.inkAudit, InkAudit()))
+            return meanLuminance(field, in: CGRect(x: 140, y: 320, width: 120, height: 60))
+        }
+        let busy = try area([ProcessLoad(name: "Xcode", percent: 300), ProcessLoad(name: "swift-frontend", percent: 240)])
+        let quiet = try area([ProcessLoad(name: "Xcode", percent: 3)])
+        #expect(busy > quiet * 1.5, "Busier rows must send up more of the plume, got \(busy) and \(quiet)")
+    }
+
+    @Test func missingReadingNeverShowsAnOldValue() throws {
+        // A failed read that still carries the last temperature.
+        let monitor = Monitor(sensors: PreviewMonitors.burning().sensors, cpuLoad: 0.5, thermalState: .nominal, history: [],
+                              sampledAt: PreviewMonitors.referenceDate, temperatureState: .failed)
+        #expect(monitor.cpuTemperature == 97)
+        let audit = InkAudit()
+        _ = try render(popover(monitor, .heat).environment(\.inkAudit, audit))
+        #expect(audit.samples.count > 20)
+        #expect(audit.samples.allSatisfy { !$0.edged }, "The number must not be drawn")
+    }
+
+    @Test func fieldIsOffWithoutATemperature() throws {
+        for state in [ReadingState.unavailable, .failed] {
+            let field = try render(popover(PreviewMonitors.withoutTemperature(state), .heat).environment(\.inkAudit, InkAudit()))
+            #expect(peakLuminance(field, in: CGRect(x: 110, y: 310, width: 180, height: 80)) < 0.006, "\(state)")
+        }
+    }
+
+    // MARK: Text
+
+    @Test func heatCaptionSaysWhatTheReadingIsDoing() {
+        let now = PreviewMonitors.referenceDate
+        func caption(_ state: ReadingState, _ trend: TemperatureTrend? = nil) -> String {
+            Updraft.heatCaption(state, trend: trend, at: now, interval: 6)
+        }
+        #expect(caption(.available(now), .rising) == "CPU die, rising")
+        #expect(caption(.available(now), .falling) == "CPU die, cooling")
+        #expect(caption(.available(now), .steady) == "CPU die, steady")
+        #expect(caption(.available(now)) == "CPU die")
+        #expect(caption(.available(now.addingTimeInterval(-42)), .rising) == "CPU die, read 42 s ago")
+        #expect(caption(.loading) == "Reading the sensors")
+        #expect(caption(.unavailable) == "CPU die unavailable")
+        #expect(caption(.failed) == "CPU die unavailable")
+    }
+
+    @Test func processRowsNeverShowOldOrGuessedActivity() {
+        let now = PreviewMonitors.referenceDate
+        let six = (1...6).map { ProcessLoad(name: "App \($0)", percent: Double(60 - $0)) }
+        let busiest = HeatActivity(process: six[0], date: now.addingTimeInterval(-20))
+        func rows(_ processes: [ProcessLoad], _ state: ReadingState, _ activity: HeatActivity? = nil) -> Updraft.HeatProcesses {
+            Updraft.HeatProcesses(processes, state: state, activity: activity, at: now)
+        }
+        #expect(rows(six, .available(now)) == .ranked(Array(six.prefix(5))))
+        #expect(rows(six, .available(now.addingTimeInterval(-46))) == .message("Waiting for a fresh sample"))
+        #expect(rows([], .available(now)) == .message("No active processes in this sample"))
+        #expect(rows([], .loading, busiest) == .ranked([six[0]]))
+        #expect(rows([], .loading, HeatActivity(process: six[0], date: now.addingTimeInterval(-60))) == .message("Sampling"))
+        #expect(rows([], .loading) == .message("Sampling"))
+        #expect(rows([], .failed, busiest) == .message("Process activity unavailable"))
+    }
+
+    @Test func conditionsReadAsWords() {
+        func fan(_ id: Int, _ rpm: Double?) -> FanReading { FanReading(id: id, rpm: rpm, minimum: 1350, maximum: 5900) }
+        #expect(Updraft.fans([]) == nil)
+        #expect(Updraft.fans([fan(1, 0), fan(2, 0)]) == "Off")
+        #expect(Updraft.fans([fan(1, 5600), fan(2, 5800.4)]) == "5,600 · 5,800 rpm")
+        #expect(Updraft.fans([fan(1, 0), fan(2, nil)]) == "0 · -- rpm", "An unread fan must not count as off")
+        #expect(Updraft.powerSource(PowerSourceReading(state: .charging, adapterWatts: 96)) == "Charging · 96 W")
+        #expect(Updraft.powerSource(PowerSourceReading(state: .battery, adapterWatts: nil)) == "On battery")
+        #expect(Updraft.duration(45) == "45 s")
+        #expect(Updraft.duration(1_080) == "18 min")
+        #expect(Updraft.elapsed(724) == "12:04")
+        #expect(ProcessInfo.ThermalState.serious.updraftInk.rgb == Updraft.pressureWarn)
+        #expect(ProcessInfo.ThermalState.critical.updraftInk.rgb == Updraft.pressureCritical)
+        #expect(SensorLabels.title(for: "PMU tdie6") == "CPU die 6")
+        #expect(SensorLabels.title(for: "Mystery Sensor 4") == "Mystery Sensor 4")
+    }
+
+    @Test func historyFollowsTimeAndLeavesGapsOpen() throws {
+        let end = PreviewMonitors.referenceDate
+        func reading(_ age: Double, _ value: Double) -> TimedValue { TimedValue(date: end.addingTimeInterval(-age), value: value) }
+        let trace = try #require(HistoryTrace([reading(200, 10), reading(180, 60), reading(174, 62), reading(90, 70), reading(0, 80)],
+                                              end: end, span: 22, gap: 15))
+        #expect(trace.runs.map(\.count) == [2, 1, 1], "Missing readings must not be joined by a line")
+        #expect(trace.runs.map { $0[0].x } == [0, 0.5, 1])
+        #expect(trace.readings == 60...80, "Readings older than three minutes must not set the range")
+        // The spec's window: at least 22 degrees below the highest reading, and 18% of that above it.
+        #expect(abs(trace.window.lowerBound - min(60 - 22 * 0.27, 80 - 22)) < 1e-9)
+        #expect(abs(trace.window.upperBound - (80 + 22 * 0.18)) < 1e-9)
+        #expect(HistoryTrace([reading(0, 50)], end: end, span: 22, gap: 15) == nil)
+    }
+
+    // MARK: Sampling
+
+    @Test func onlyTheNewHeatBoardSamplesTheProcessList() {
+        func sampling(_ board: BoardKind?, _ updraft: Bool) -> [Bool] {
+            let sampling = BoardSampling(board, updraft: updraft)
+            return [sampling.processes, sampling.heatActivity, sampling.appMemory]
+        }
+        #expect(sampling(.heat, false) == [false, true, false], "The shipped HEAT must sample what it does today")
+        #expect(sampling(.heat, true) == [true, false, false])
+        for updraft in [false, true] {
+            #expect(sampling(.cpu, updraft) == [true, false, false])
+            #expect(sampling(.ram, updraft) == [false, false, true])
+            #expect(sampling(nil, updraft) == [false, false, false], "Nothing is sampled while the popover is closed")
+        }
+    }
+}
