@@ -47,6 +47,41 @@ struct ShaderSpikeTests {
         try expectTextEffects(inks)
     }
 
+    /// The app's real host: an `NSHostingController` as the content of a dark `NSPopover`.
+    @Test(.enabled(if: directory != nil))
+    func popoverDrawsColorEffect() async throws {
+        let anchor = NSWindow(contentRect: CGRect(x: 300, y: 700, width: 24, height: 24), styleMask: .borderless, backing: .buffered, defer: false)
+        anchor.isReleasedWhenClosed = false
+        anchor.contentView = NSView()
+        anchor.orderFrontRegardless()
+        defer { anchor.close() }
+        let hosting = NSHostingController(rootView: ShaderProbeView())
+        hosting.sizingOptions = [.minSize, .maxSize, .preferredContentSize]
+        hosting.view.setFrameSize(hosting.view.fittingSize)
+        let popover = NSPopover()
+        popover.contentViewController = hosting
+        popover.contentSize = hosting.view.fittingSize
+        popover.behavior = .applicationDefined
+        popover.appearance = NSAppearance(named: .darkAqua)
+        popover.animates = false
+        let anchorView = try #require(anchor.contentView)
+        popover.show(relativeTo: anchorView.bounds, of: anchorView, preferredEdge: .minY)
+        defer { popover.close() }
+        try await Task.sleep(for: .milliseconds(600))
+        let window = try #require(hosting.view.window)
+        let screen = try #require(windowServerImage(window))
+        try write(screen, "probe-popover-windowserver")
+        // The popover window adds an arrow and chrome, so locate the content by its frame inside the window.
+        let frame = hosting.view.convert(hosting.view.bounds, to: nil)
+        let scale = Double(screen.pixelsWide) / window.frame.width
+        func sample(_ x: Double, _ y: Double) -> [Int] {
+            pixel(screen, Int((frame.minX + frame.width * x) * scale), Int((window.frame.height - frame.maxY + frame.height * y) * scale))
+        }
+        let low = sample(0.25, 0.25), high = sample(0.75, 0.75)
+        record("Q1 popover window server \(screen.pixelsWide)x\(screen.pixelsHigh) content=\(frame) (25%,25%)=\(low) (75%,75%)=\(high) shown=\(popover.isShown)")
+        #expect(high[0] - low[0] > 60 && high[1] - low[1] > 60 && low[2] - high[2] > 60, "the popover must contain the probe gradient")
+    }
+
     // MARK: Question 2, snapshots
 
     @Test(.enabled(if: directory != nil))
