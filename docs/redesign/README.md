@@ -31,6 +31,10 @@ Each board shows its reading as the physical thing it is. A near-black field car
 - **Cores.** Every core is labelled up to 18. Above that, performance and efficiency summaries replace the per-core numbers.
 - **CPU order.** The cores sit directly under the reading and the history follows, so nothing lies in the bolt's path. HEAT and RAM keep the history second.
 
+## How the fields are built
+
+SwiftUI shader effects, at 30 frames per second while the popover is visible and none otherwise. The evidence, the cost measurements and the pitfalls are in [shader-feasibility.md](./shader-feasibility.md).
+
 ## What it needs from the model
 
 - The process list while HEAT is open. Today it is sampled only while CPU is open.
