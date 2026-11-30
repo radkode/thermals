@@ -208,3 +208,178 @@ static float kink(float x, float seed, float t) {
     lit += charge * (exp(-r * r * 0.02) * 0.4 + exp(-r * 0.22) * 0.3) * (0.3 + 0.9 * vigor) + exp(-r * r * 0.14) * 0.55 * vigor;
     return finish(ground + lit * calm(local, zones, zoneCount), ground, dim, saturation, local, seconds);
 }
+
+// How far the tank's surface stands from its level at `x`: a slow swell, and the slosh after a change.
+// The tank and the number in it both use this, so the tint follows the surface.
+static float swellAt(float x, float width, float seconds, float slosh) {
+    return sin(x * 0.022 + seconds * 0.9) * 1.5 + sin(x * 0.051 - seconds * 1.4 + 1.3) * 0.8 + slosh * cos(M_PI_F * x / width);
+}
+
+static float ridge(float2 q) { return 1.0 - abs(2.0 * valueNoise(q) - 1.0); }
+
+// Where one of the eleven bubble streams stands, how fast it climbs and whether this pressure starts it.
+struct BubbleStream {
+    float x;
+    float spacing;
+    float speed;
+    float active;
+};
+
+static BubbleStream bubbleStream(int i, float width, float pressure) {
+    float index = float(i);
+    float h = hash21(float2(index, 1.7));
+    float h2 = hash21(float2(index, 5.1));
+    float threshold = i < 2 ? -1.0 : (i < 7 ? h2 * 0.42 : 0.62 + 0.3 * h2);
+    BubbleStream stream;
+    stream.x = width * (0.37 + 0.38 * fract(h + index * 0.618));
+    stream.spacing = 24.0 + 18.0 * hash21(float2(index, 9.3));
+    stream.speed = 32.0 + 36.0 * h;
+    stream.active = smoothstep(threshold, threshold + 0.1, pressure);
+    return stream;
+}
+
+static float bubbleIsThere(float j, float index, float pressure) {
+    return step(hash21(float2(j, index * 3.1)), mix(0.22, 0.45 + 0.5 * pressure, smoothstep(0.0, 0.3, pressure)));
+}
+
+// RAM: a tank holding the installed memory, filled to what is in use. `boil` is the bubbles' own time, added up as it passes.
+// `tank`, `level` and `mistTop` are heights above the foot. palette: deep, lit, then bubbles at normal, warn and critical.
+[[ stitchable ]] half4 updraftTank(float2 position, half4 color, float4 bounds, float seconds, float boil, float slosh,
+                                   float tank, float level, float mistTop, float pressure,
+                                   float dim, float saturation, float3 ground,
+                                   device const float *palette, int paletteCount,
+                                   device const float *zones, int zoneCount) {
+    float2 size = bounds.zw;
+    float2 local = position - bounds.xy;
+    float2 p = float2(local.x, size.y - local.y);
+    float quiet = calm(local, zones, zoneCount);
+    if (paletteCount < 15 || tank <= 0.0) { return finish(ground, ground, dim, saturation, local, seconds); }
+    float3 deep = float3(palette[0], palette[1], palette[2]);
+    float3 lit = float3(palette[3], palette[4], palette[5]);
+    float3 clear = float3(palette[6], palette[7], palette[8]);
+    float3 amber = float3(palette[9], palette[10], palette[11]);
+    float3 red = float3(palette[12], palette[13], palette[14]);
+    float3 ink = mix(mix(clear, amber, smoothstep(0.1, 0.4, pressure)), red, smoothstep(0.55, 1.0, pressure));
+    float3 light = float3(0);
+
+    // The surface only says how full. Besides its swell, it rings wherever a bubble breaks.
+    float swell = swellAt(p.x, size.x, seconds, slosh);
+    float above = p.y - (level + swell);
+    float pops = 0.0;
+    float rings = 0.0;
+    if (abs(above) < 40.0) {
+        for (int i = 0; i < 11; i++) {
+            BubbleStream stream = bubbleStream(i, size.x, pressure);
+            if (stream.active <= 0.0) { continue; }
+            float turn = (level - boil * stream.speed) / stream.spacing;
+            float j = ceil(turn);
+            float fresh = j - turn;
+            float there = bubbleIsThere(j, float(i), pressure) * stream.active;
+            float dx = abs(p.x - stream.x);
+            pops += there * exp(-fresh * 3.2) * cos(dx * 0.3 - fresh * 9.0) * exp(-dx / (8.0 + 46.0 * fresh)) * (2.6 + 3.6 * pressure);
+            float e = length(float2(dx, (above - 6.0) * 4.5)) - fresh * 70.0;
+            rings += there * exp(-e * e * 0.03) * exp(-fresh * 2.6);
+        }
+    }
+    float depth = level + swell + pops - p.y;
+    if (depth > 0.0) {
+        float fall = exp(-depth / 120.0);
+        // Light from the surface: a net of caustics near the top, shafts reaching down.
+        float2 warp = warpAt(p * 1.4, seconds * 0.6);
+        float first = ridge(float2(p.x * 0.021 + seconds * 0.05, p.y * 0.034 + seconds * 0.03) + warp * 0.9);
+        float second = ridge(float2(p.x * 0.034 - seconds * 0.04, p.y * 0.055 - seconds * 0.02) + warp * 0.6 + 7.0);
+        float caustics = pow(first * second, 2.6);
+        float ray = pow(valueNoise(float2((p.x + depth * 0.42) * 0.026 + seconds * 0.06, 2.0)), 3.0) * exp(-depth / 260.0);
+        light += deep * (0.35 + 0.95 * fall) * mix(0.7, 1.0, quiet) + lit * (caustics * (0.1 + 0.85 * fall) + ray * 0.55) * quiet;
+        // What drives the boil glows up from the floor of the tank.
+        light += ink * exp(-p.y / 120.0) * pressure * pressure * 0.34 * mix(0.5, 1.0, quiet) * (0.8 + 0.2 * valueNoise(float2(p.x * 0.02, seconds * 1.5)));
+        for (int i = 0; i < 11; i++) {
+            float index = float(i);
+            BubbleStream stream = bubbleStream(i, size.x, pressure);
+            if (stream.active <= 0.0 || abs(p.x - stream.x) > 40.0) { continue; }
+            float j = floor((p.y - boil * stream.speed) / stream.spacing + 0.5);
+            float y = j * stream.spacing + boil * stream.speed;
+            if (y > level || y < 0.0) { continue; }
+            float there = bubbleIsThere(j, index, pressure) * stream.active;
+            if (there <= 0.0) { continue; }
+            float rise = y / max(level, 1.0);
+            float scale = hash21(float2(j * 1.3, index + 2.0));
+            // A bubble swells as it climbs, zigzags, and is never round for long.
+            float radius = (1.6 + 4.6 * scale * scale) * (1.0 + 0.5 * pressure) * (0.65 + 0.6 * rise);
+            float2 q = p - float2(stream.x + sin(y * 0.085 + j * 1.7) * (5.0 + 8.0 * pressure) * smoothstep(0.0, 50.0, y), y);
+            float wobble = 0.16 * sin(seconds * (8.0 + 6.0 * scale) + j * 2.3) * smoothstep(2.0, 5.0, radius);
+            q *= float2(1.0 - wobble, 1.0 + wobble);
+            float r = length(q);
+            if (r > radius + 3.0) { continue; }
+            float alpha = there * smoothstep(0.0, 24.0, y) * (1.0 - smoothstep(level - radius - 3.0, level - radius + 1.0, y));
+            // Glass: clear in the middle, a soft rim that catches the light, one small glint.
+            float t = r / radius;
+            float rim = smoothstep(0.45, 1.0, t) * (1.0 - smoothstep(1.0, 1.0 + 1.6 / radius, t));
+            float2 glint = q - float2(-radius * 0.4, radius * 0.42);
+            float2 low = q - float2(radius * 0.35, -radius * 0.4);
+            float3 glass = mix(ink, float3(1), 0.15 + 0.75 * rise);
+            light += alpha * quiet * (glass * (rim * rim * 0.3 + (1.0 - smoothstep(0.9, 1.05, t)) * 0.03 + exp(-dot(low, low) * 5.0 / (radius * radius)) * 0.1)
+                + exp(-dot(glint, glint) * 6.0 / (radius * radius)) * 0.34);
+        }
+        // Fizz: a fine, fast stream of small bubbles between the big ones.
+        for (int i = 0; i < 9; i++) {
+            float index = float(i);
+            float h = hash21(float2(index, 21.7));
+            float threshold = 0.12 + 0.5 * hash21(float2(index, 25.1));
+            float active = smoothstep(threshold, threshold + 0.18, pressure);
+            if (active <= 0.0) { continue; }
+            float spacing = 11.0 + 8.0 * hash21(float2(index, 29.3));
+            float climbed = boil * (70.0 + 60.0 * h);
+            float j = floor((p.y - climbed) / spacing + 0.5);
+            float y = j * spacing + climbed;
+            if (y > level - 2.0 || y < 0.0 || hash21(float2(j, index * 4.3)) > 0.35 + 0.5 * pressure) { continue; }
+            float x = size.x * (0.36 + 0.4 * fract(h + index * 0.618)) + sin(y * 0.11 + j * 2.1) * (2.0 + 4.0 * pressure) + (hash21(float2(j, index)) - 0.5) * 8.0;
+            float radius = 0.8 + 1.1 * hash21(float2(j * 1.7, index));
+            float r = length(p - float2(x, y));
+            float edge = r - radius;
+            light += quiet * active * mix(ink, float3(1), 0.2 + 0.7 * y / max(level, 1.0)) * smoothstep(0.0, 20.0, y)
+                * (exp(-edge * edge * 3.0) * 0.2 + exp(-r * r * 1.2) * 0.05);
+        }
+    } else {
+        float up = -depth;
+        float band = 11.0;
+        // The surface, seen from just above: glints, and the rings bubbles leave.
+        if (up < band + 3.0) {
+            float glints = pow(ridge(float2(p.x * 0.03 + seconds * 0.25, up * 0.45 - seconds * 0.2)), 5.0);
+            float near = 1.0 - smoothstep(band - 1.0, band + 1.0, up);
+            light += quiet * (lit * near * (0.14 + 0.45 * glints) + mix(ink, float3(1), 0.5) * rings * 0.9 * near);
+            float far = up - band;
+            light += quiet * float3(0.7, 0.82, 1.0) * exp(-far * far * 0.9) * 0.24;
+        }
+        // Cached memory hangs above the surface as mist: there until something needs the room.
+        float mist = mistTop - level;
+        float cloud = fbm3(float2(p.x * 0.014 - seconds * 0.05, p.y * 0.11 - seconds * 0.05));
+        float wisp = pow(ridge(float2(p.x * 0.02 + cloud * 2.4, p.y * 0.03 - seconds * 0.04)), 7.0);
+        light += quiet * lit * wisp * step(band, up) * (1.0 - smoothstep(mist - 14.0, mist + 2.0, up)) * (0.07 + 0.14 * exp(-up / 30.0));
+    }
+    // The spec leaves this line at full strength, but it can cross any row of text. It thins with the rest of the field behind
+    // the large number, and almost vanishes behind small text.
+    float d = abs(depth);
+    light += (lit * exp(-d * 0.2) * 0.42 + exp(-d * d * 0.5) * 0.95) * quiet * smoothstep(0.0, 0.4, quiet);
+    // Graduations on the tank's wall, every tenth of what is installed.
+    float share = p.y / tank;
+    if (share > 0.02 && share < 1.01) {
+        float tick = abs(fract(share * 10.0 + 0.5) - 0.5) / 10.0 * tank;
+        float reach = abs(fract(share * 2.0 + 0.5) - 0.5) < 0.02 ? 11.0 : 6.0;
+        float wall = step(size.x - reach, p.x) + step(p.x, reach);
+        light += float3(0.62, 0.68, 0.78) * exp(-tick * tick * 1.6) * 0.34 * wall;
+    }
+    return finish(ground + light, ground, dim, saturation, local, seconds);
+}
+
+// The large number where it stands in the water: tinted and bent by it. `waterline` is the level in the number's own space, y down.
+// `left` and `width` place that space in the field.
+[[ stitchable ]] half4 updraftSubmerged(float2 position, SwiftUI::Layer layer, float waterline, float left, float width,
+                                        float seconds, float slosh, float bend, half4 tint) {
+    if (position.y < waterline - swellAt(position.x - left, width, seconds, slosh)) { return layer.sample(position); }
+    float2 q = float2(position.x * 0.008, position.y * (0.05 + 0.008 * sin(seconds * 1.3)));
+    // The browser's turbulence stays near its midpoint, so the spec's bend moves the glyphs by about a point.
+    float2 shift = (float2(valueNoise(q + 3.0), valueNoise(q + 11.0)) - 0.5) * 0.35;
+    half4 glyph = layer.sample(position + shift * bend);
+    return tint * glyph.a;
+}

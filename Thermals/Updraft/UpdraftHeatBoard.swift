@@ -158,52 +158,25 @@ struct UpdraftHeatBoard: View {
                         Text(message).ink(.tertiary).calm(.names)
                         Spacer(minLength: 0)
                     }
-                    .frame(height: Self.processHeight)
+                    .frame(height: UpdraftBarRow.height)
                     // The temperature is known before its causes are, so the plume still shows.
-                    .background { Color.clear.frame(width: 44, height: Self.barHeight).fieldSource(weight: 0.5) }
+                    .background { Color.clear.frame(width: 44, height: UpdraftBarRow.barHeight).fieldSource(weight: 0.5) }
                 }
             }
             .font(Updraft.font(.body))
-            .frame(height: Self.processHeight * CGFloat(Updraft.RunningProcesses.limit), alignment: .top)
+            .frame(height: UpdraftBarRow.height * CGFloat(Updraft.RunningProcesses.limit), alignment: .top)
             .animation(reduceMotion ? nil : Updraft.settle, value: running)
         }
         .help("Percent of one CPU core, so a busy app can pass 100%. Rows are smoothed. Activity does not prove the source of all heat.")
     }
 
-    private static let processHeight: CGFloat = 25
-    private static let barHeight: CGFloat = 5
-    private static let longestBar = 176.0
-
     private func processRow(_ process: ProcessLoad) -> some View {
         let share = min(1, max(0, process.percent / 300))
         let percent = Int(process.percent.rounded())
         let bar = level.map { Updraft.heat.rgb(at: $0.position * (0.55 + 0.45 * min(1, process.percent / 150))) } ?? Updraft.unlit
-        return HStack(spacing: 0) {
-            Text(process.name)
-                .fontWeight(.medium)
-                .ink(.secondary)
-                .textEdge()
-                .truncationMode(.middle)
-                .calm(.names)
-                .padding(.trailing, 8)
-                .frame(width: 124, alignment: .leading)
-            Capsule()
-                .fill(bar.color)
-                .frame(minWidth: 4, maxWidth: max(4, share * Self.longestBar))
-                .frame(height: Self.barHeight)
-                .fieldSource(weight: 0.16 + 0.84 * share.squareRoot())
-                .frame(maxWidth: .infinity)
-            Text("\(percent)%")
-                .fontWeight(.semibold)
-                .ink(Updraft.Ink(rgb: Updraft.heat.rgb(at: 0.08 + HeatLevel(position: share).utilization.position * 0.85)))
-                .textEdge()
-                .calm(.values)
-                .frame(width: 60, alignment: .trailing)
-        }
-        .lineLimit(1)
-        // Rows slide and bars stretch, but a number never fades through another.
-        .contentTransition(.identity)
-        .frame(height: Self.processHeight)
+        return UpdraftBarRow(name: process.name, value: "\(percent)%",
+                             valueInk: Updraft.Ink(rgb: Updraft.heat.rgb(at: 0.08 + HeatLevel(position: share).utilization.position * 0.85)),
+                             length: share, bar: bar, weight: 0.16 + 0.84 * share.squareRoot())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(process.name), \(percent) percent of one CPU core")
         .help("\(process.name) uses \(percent)% of one CPU core. Activity does not prove the source of all heat.")

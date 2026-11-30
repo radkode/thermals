@@ -91,6 +91,8 @@ enum Updraft {
     static let waterReading = RGB(0xA9, 0xCD, 0xF5)
     static let waterDeep = RGB(unit: 0.04, 0.11, 0.25)
     static let waterLit = RGB(unit: 0.33, 0.58, 0.92)
+    /// Bubbles at normal, warn and critical pressure.
+    static let bubbles = [RGB(unit: 0.72, 0.86, 1), RGB(unit: 1, 0.69, 0), RGB(unit: 1, 0.26, 0.22)]
 
     /// Pressure keeps its own inks on every board.
     static let pressureWarn = RGB(0xFF, 0xB0, 0x00)
@@ -121,5 +123,12 @@ enum Updraft {
         static let maxSources = 64
         /// How far above the cores their bolts join, in points.
         static let fan = 100.0
+        /// The coordinate space the field fills.
+        static let space = "updraft.field"
+        /// How far below the popover's top the tank's rim is: the top inset, the tabs and a gap.
+        static let rim = 14 + tabsHeight + 8
+        static let tabsHeight = 26.0
+
+        static func tank(in height: CGFloat) -> Double { max(0, height - rim) }
     }
 }

@@ -145,6 +145,7 @@ final class Monitor {
         sessions: ThermalSessions = ThermalSessions(),
         sampledAt: Date? = nil,
         temperatureState: ReadingState? = nil,
+        memoryState: ReadingState? = nil,
         processState: ReadingState? = nil,
         appMemoryState: ReadingState? = nil,
         fanState: ReadingState? = nil,
@@ -174,7 +175,7 @@ final class Monitor {
         let now = sampledAt ?? history.last?.date ?? loadHistory.last?.date ?? memoryHistory.last?.date ?? Date.now
         self.temperatureState = temperatureState ?? (cpuTemperature == nil ? .unavailable : .available(now))
         cpuState = cpuLoad == nil ? .unavailable : .available(now)
-        memoryState = memory == nil ? .unavailable : .available(now)
+        self.memoryState = memoryState ?? (memory == nil ? .unavailable : .available(now))
         self.fanState = fanState ?? .available(now)
         self.processState = processState ?? .available(now)
         self.appMemoryState = appMemoryState ?? .available(now)
