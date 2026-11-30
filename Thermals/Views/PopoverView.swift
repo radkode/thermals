@@ -111,23 +111,23 @@ struct PopoverView: View {
         }
     }
 
-    /// RAM and Settings stay on the bare ground until their slices.
+    /// Settings stays on the bare ground.
     private var figure: FieldFigure {
         guard !settingsOpen, readingState.sampledAt != nil else { return .none }
         switch board {
         case .heat: return monitor.cpuTemperature.map { .heat(HeatLevel(celsius: $0.rounded())) } ?? .none
         case .cpu: return monitor.coreLoads.isEmpty ? .none : monitor.cpuLoad.map { .storm(load: $0) } ?? .none
-        case .ram: return .none
+        case .ram: return monitor.memory.flatMap(Updraft.tank) ?? .none
         }
     }
 
-    /// What the open Updraft board reads; nil where the split-flap board still stands in.
+    /// What the open Updraft board reads; nil in Settings, where the split-flap one still stands in.
     private var updraftSource: String? {
         guard updraft, !settingsOpen else { return nil }
         return switch board {
         case .heat: "CPU temperature"
         case .cpu: "CPU load"
-        case .ram: nil
+        case .ram: "Memory"
         }
     }
 
@@ -171,6 +171,7 @@ struct PopoverView: View {
             case .heat: HeatBoard(monitor: monitor) { storedBoard = .cpu }
             case .cpu where updraft: UpdraftCPUBoard(monitor: monitor)
             case .cpu: CPUBoard(monitor: monitor)
+            case .ram where updraft: UpdraftRAMBoard(monitor: monitor)
             case .ram: RAMBoard(monitor: monitor)
             }
         }

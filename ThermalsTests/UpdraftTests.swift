@@ -193,7 +193,7 @@ struct UpdraftTests {
             try write(try render(view), "popover-\(name)")
             let field = try render(view.environment(\.inkAudit, audit))
             let shellInk = "\(name): three tabs, the gear, the freshness text and both halves of Quit"
-            if board != .ram && !settings { #expect(audit.samples.count > 7, "\(shellInk), and the board's own") }
+            if !settings { #expect(audit.samples.count > 7, "\(shellInk), and the board's own") }
             else { #expect(audit.samples.count == 7, "\(shellInk)") }
             for sample in audit.samples where !sample.edged {
                 let ratio = worstContrast(of: sample.ink, on: field, in: sample.frame)
@@ -234,7 +234,7 @@ struct UpdraftTests {
             return audit.samples.count
         }
         #expect(try shellInk(false) == 0, "Off, the popover must not contain the Updraft shell")
-        #expect(try shellInk(true) == 7, "On, the live popover must use the Updraft shell")
+        #expect(try shellInk(true) > 7, "On, the live popover must use the Updraft shell and board")
     }
 
     // MARK: Frames
@@ -353,15 +353,49 @@ struct UpdraftTests {
     /// Red, green and blue of every pixel under `rect`, given in points from the top left.
     func pixels(_ bitmap: NSBitmapImageRep, in rect: CGRect) -> [[Double]] {
         let scale = CGFloat(bitmap.pixelsWide) / Board.popoverWidth
-        var sample = [UInt](repeating: 0, count: bitmap.samplesPerPixel)
+        let read = reader(bitmap)
         var result: [[Double]] = []
         for y in max(0, Int(rect.minY * scale))..<min(bitmap.pixelsHigh, Int((rect.maxY * scale).rounded(.up))) {
             for x in max(0, Int(rect.minX * scale))..<min(bitmap.pixelsWide, Int((rect.maxX * scale).rounded(.up))) {
-                bitmap.getPixel(&sample, atX: x, y: y)
-                result.append(sample.prefix(3).map { Double($0) / 255 })
+                let pixel = read(x, y)
+                result.append([Double(pixel.0) / 255, Double(pixel.1) / 255, Double(pixel.2) / 255])
             }
         }
         return result
+    }
+
+    /// Reads stored samples from memory. `getPixel` gives the same values, but a call per sample is too slow for a sweep.
+    private func reader(_ bitmap: NSBitmapImageRep) -> (Int, Int) -> (Int, Int, Int) {
+        var probe = [UInt](repeating: 0, count: bitmap.samplesPerPixel)
+        guard let data = bitmap.bitmapData, bitmap.bitsPerSample == 8, !bitmap.isPlanar else {
+            return { x, y in
+                bitmap.getPixel(&probe, atX: x, y: y)
+                return (Int(probe[0]), Int(probe[1]), Int(probe[2]))
+            }
+        }
+        let row = bitmap.bytesPerRow, step = bitmap.bitsPerPixel / 8
+        let first = bitmap.bitmapFormat.contains(.alphaFirst) ? 1 : 0
+        return { x, y in
+            let pixel = data + y * row + x * step + first
+            return (Int(pixel[0]), Int(pixel[1]), Int(pixel[2]))
+        }
+    }
+
+    @Test func fastPixelsMatchGetPixel() throws {
+        let bitmap = try render(popover(PreviewMonitors.burning(), .heat))
+        let read = reader(bitmap)
+        var sample = [UInt](repeating: 0, count: bitmap.samplesPerPixel)
+        var distinct = Set<[Int]>()
+        for y in stride(from: 0, to: bitmap.pixelsHigh, by: 37) {
+            for x in stride(from: 0, to: bitmap.pixelsWide, by: 23) {
+                bitmap.getPixel(&sample, atX: x, y: y)
+                let pixel = read(x, y)
+                let expected: [Int] = [Int(sample[0]), Int(sample[1]), Int(sample[2])]
+                #expect([pixel.0, pixel.1, pixel.2] == expected)
+                distinct.insert([pixel.0, pixel.1, pixel.2])
+            }
+        }
+        #expect(distinct.count > 50, "A blank image would match too")
     }
 
     private static func luminance(_ red: Double, _ green: Double, _ blue: Double) -> Double {
@@ -391,36 +425,48 @@ struct UpdraftTests {
         let scale = CGFloat(field.pixelsWide) / Board.popoverWidth
         let box = frame.applying(CGAffineTransform(scaleX: scale, y: scale)).integral
         let reach = Int(1.5 * scale)
-        var before = [UInt](repeating: 0, count: field.samplesPerPixel), after = before
-        var near = Set<[Int]>()
+        let (before, after) = (reader(field), reader(drawn))
+        let wide = field.pixelsWide, high = field.pixelsHigh
+        var near = [Bool](repeating: false, count: wide * high)
         var covered = 0
-        for y in Int(box.minY)..<Int(box.maxY) {
-            for x in Int(box.minX)..<Int(box.maxX) {
-                field.getPixel(&before, atX: x, y: y)
-                drawn.getPixel(&after, atX: x, y: y)
+        for y in max(0, Int(box.minY))..<min(high, Int(box.maxY)) {
+            for x in max(0, Int(box.minX))..<min(wide, Int(box.maxX)) {
+                let (old, new) = (before(x, y), after(x, y))
                 // Ink only ever brightens a channel; its shadow only darkens them.
-                guard zip(after, before).prefix(3).contains(where: { Int($0) - Int($1) > 50 }) else { continue }
+                guard max(new.0 - old.0, new.1 - old.1, new.2 - old.2) > 50 else { continue }
                 covered += 1
-                for dy in -reach...reach { for dx in -reach...reach where dx * dx + dy * dy <= reach * reach { near.insert([x + dx, y + dy]) } }
+                for dy in -reach...reach {
+                    for dx in -reach...reach where dx * dx + dy * dy <= reach * reach {
+                        if (0..<wide).contains(x + dx), (0..<high).contains(y + dy) { near[(y + dy) * wide + x + dx] = true }
+                    }
+                }
             }
         }
-        let worst = near.map { worstContrast(of: ink, on: field, in: CGRect(x: CGFloat($0[0]) / scale, y: CGFloat($0[1]) / scale, width: 0.5 / scale, height: 0.5 / scale)) }
-        return (worst.min() ?? 0, covered)
+        var worst = Double.infinity
+        for index in near.indices where near[index] {
+            let pixel = before(index % wide, index / wide)
+            worst = min(worst, contrast(of: ink, on: Double(pixel.0) / 255, Double(pixel.1) / 255, Double(pixel.2) / 255))
+        }
+        return (worst.isFinite ? worst : 0, covered)
     }
 
     /// Writes `view` as a snapshot and checks all of its text against the field behind it.
-    func auditContrast(_ name: String, _ view: some View, display: Int, atLeast texts: Int) throws {
+    /// `submerged` also checks the large number in this ink, for when part of it stands in water.
+    func auditContrast(_ name: String, _ view: some View, display: Int, atLeast texts: Int,
+                       submerged: Updraft.Ink? = nil, writes: Bool = true) throws {
         let audit = InkAudit()
         let drawn = try render(view)
-        try write(drawn, name)
+        if writes { try write(drawn, name) }
         let field = try render(view.environment(\.inkAudit, audit))
         #expect(audit.samples.count > texts, "\(name): the board's text must be audited, not only the shell's")
         let edged = audit.samples.filter(\.edged)
         #expect(edged.count == display, "\(name): a reading is a number and its unit, and a missing one is neither")
         for sample in edged {
-            let (ratio, covered) = worstEdgedContrast(of: sample.ink, drawn: drawn, on: field, in: sample.frame)
-            #expect(covered > 300, "\(name): the glyphs must be found for this to measure anything")
-            #expect(ratio >= 4.5, "\(name): display ink at \(sample.frame) reaches only \(ratio):1")
+            for ink in [sample.ink] + [submerged].compactMap({ $0 }) {
+                let (ratio, covered) = worstEdgedContrast(of: ink, drawn: drawn, on: field, in: sample.frame)
+                #expect(covered > 300, "\(name): the glyphs must be found for this to measure anything")
+                #expect(ratio >= 4.5, "\(name): display ink at \(sample.frame) reaches only \(ratio):1")
+            }
         }
         for sample in audit.samples where !sample.edged {
             let ratio = worstContrast(of: sample.ink, on: field, in: sample.frame)
@@ -431,11 +477,25 @@ struct UpdraftTests {
 
     /// The spec's audit: the ink, composited over each field pixel behind it, against that pixel.
     func worstContrast(of ink: Updraft.Ink, on field: NSBitmapImageRep, in frame: CGRect) -> Double {
-        pixels(field, in: frame).map { pixel in
-            func over(_ channel: Double, _ under: Double) -> Double { channel * ink.opacity + under * (1 - ink.opacity) }
-            let text = Self.luminance(over(ink.rgb.red, pixel[0]), over(ink.rgb.green, pixel[1]), over(ink.rgb.blue, pixel[2]))
-            let behind = Self.luminance(pixel[0], pixel[1], pixel[2])
-            return (max(text, behind) + 0.05) / (min(text, behind) + 0.05)
-        }.min() ?? 0
+        let scale = CGFloat(field.pixelsWide) / Board.popoverWidth
+        let read = reader(field)
+        var worst = Double.infinity
+        // Text sits on smooth parts of the field, so most pixels repeat: measure each color once.
+        var seen = Set<Int>()
+        for y in max(0, Int(frame.minY * scale))..<min(field.pixelsHigh, Int((frame.maxY * scale).rounded(.up))) {
+            for x in max(0, Int(frame.minX * scale))..<min(field.pixelsWide, Int((frame.maxX * scale).rounded(.up))) {
+                let pixel = read(x, y)
+                guard seen.insert(pixel.0 << 16 | pixel.1 << 8 | pixel.2).inserted else { continue }
+                worst = min(worst, contrast(of: ink, on: Double(pixel.0) / 255, Double(pixel.1) / 255, Double(pixel.2) / 255))
+            }
+        }
+        return worst.isFinite ? worst : 0
+    }
+
+    private func contrast(of ink: Updraft.Ink, on red: Double, _ green: Double, _ blue: Double) -> Double {
+        func over(_ channel: Double, _ under: Double) -> Double { channel * ink.opacity + under * (1 - ink.opacity) }
+        let text = Self.luminance(over(ink.rgb.red, red), over(ink.rgb.green, green), over(ink.rgb.blue, blue))
+        let behind = Self.luminance(red, green, blue)
+        return (max(text, behind) + 0.05) / (min(text, behind) + 0.05)
     }
 }

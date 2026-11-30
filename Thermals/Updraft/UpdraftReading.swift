@@ -16,6 +16,8 @@ struct UpdraftReading: View {
     let name: String
     /// The value as VoiceOver says it.
     let spoken: String?
+    /// How full the tank is, 0 to 1, when the number stands in water.
+    var submerged: Double?
 
     static let height = Updraft.TypeSize.hero.rawValue * 0.92
 
@@ -26,9 +28,14 @@ struct UpdraftReading: View {
                        digits: InkModifier(ink: stale ? .tertiary : .primary, edged: true),
                        mark: InkModifier(ink: stale ? .tertiary : Updraft.Ink(rgb: unitColor), edged: true))
                     .compositingGroup()
+                    .modifier(Submerged(level: submerged))
                     .shadow(color: Updraft.ground.color.opacity(0.85), radius: 11)
                     .shadow(color: Updraft.ground.color.opacity(0.6), radius: 17, y: 2)
-                    .background { glyphs(value, digits: EmptyModifier(), mark: EmptyModifier()).glyphEdge() }
+                    .background {
+                        glyphs(value, digits: EmptyModifier(), mark: EmptyModifier())
+                            // The water's tint is dimmer than white, so it needs a darker edge.
+                            .glyphEdge(layers: submerged == nil ? 4 : 6)
+                    }
             } else {
                 RoundedRectangle(cornerRadius: 2)
                     .fill(Updraft.Ink.tertiary.color)
@@ -65,6 +72,41 @@ struct UpdraftReading: View {
                 .frame(height: markSize * 0.92)
                 .padding(.top, markSize * style.top)
                 .padding(.leading, markSize * style.leading)
+        }
+    }
+}
+
+/// Tints and bends whatever is below the tank's surface, moving with the field behind it.
+private struct Submerged: ViewModifier {
+    let level: Double?
+    @Environment(\.fieldMoment) private var moment
+    @Environment(\.snapshotRendering) private var snapshotRendering
+
+    func body(content: Content) -> some View {
+        if let level {
+            if moment.moves, let clock = moment.clock {
+                TimelineView(.animation(minimumInterval: 1 / Updraft.Field.framesPerSecond)) { _ in
+                    let shown = clock.shape.flatMap { $0.kind == .tank ? $0.level : nil } ?? level
+                    water(content, level: shown, seconds: clock.phase.seconds, bend: 7 + 3 * sin(clock.phase.seconds * 2.1))
+                }
+            } else {
+                let seconds = moment.clock?.phase.seconds ?? (snapshotRendering ? Updraft.Field.snapshotTime : Updraft.Field.stillTime)
+                water(content, level: level, seconds: seconds, bend: 5)
+            }
+        } else {
+            content
+        }
+    }
+
+    private func water(_ content: Content, level: Double, seconds: Double, bend: Double) -> some View {
+        let tint = Updraft.waterReading.color
+        return content.visualEffect { content, proxy in
+            // The field's bounds in the number's own space: its bottom edge is the foot of the tank.
+            let field = proxy.bounds(of: .named(Updraft.Field.space)) ?? .zero
+            let waterline = field.maxY - level * Updraft.Field.tank(in: field.height)
+            return content.layerEffect(
+                ShaderLibrary.updraftSubmerged(.float(waterline), .float(seconds), .float(bend), .color(tint)),
+                maxSampleOffset: CGSize(width: 8, height: 8), isEnabled: !field.isEmpty)
         }
     }
 }

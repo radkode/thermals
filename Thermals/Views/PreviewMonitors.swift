@@ -122,9 +122,33 @@ enum PreviewMonitors {
             sampledAt: read, processState: sampled ? nil : .loading)
     }
 
+    /// The redesign spec's memory sample: 36 GB installed, 31.4 in use at warn. `used` sets another level, and `apps` how many are listed.
+    static func tank(used: Double? = nil, pressure: MemoryPressure = .warn, installed: Double = 36, apps: Int = 10,
+                     age: TimeInterval = 0, appState: ReadingState? = nil) -> Monitor {
+        let gigabyte = 1_073_741_824.0
+        func bytes(_ gigabytes: Double) -> UInt64 { UInt64(max(0, gigabytes) * gigabyte) }
+        let read = referenceDate.addingTimeInterval(-age)
+        let inUse: Double = used ?? 31.4 * installed / 36
+        let part: Double = inUse / 31.4
+        let cached: Double = min(3.1 * installed / 36, installed - inUse)
+        let memory = MemoryReading(total: bytes(installed), app: bytes(19.8 * part), wired: bytes(4.6 * part), compressed: bytes(7 * part),
+                                   cached: bytes(cached), free: bytes(installed - inUse - cached), swapUsed: bytes(3.4), pressure: pressure)
+        let percent: Double = inUse / installed * 100
+        let history = (0..<30).map { index -> TimedValue in
+            let t = Double(index) / 29
+            let eased: Double = t * t * (3 - 2 * t)
+            return TimedValue(date: read.addingTimeInterval(Double(index - 29) * 6), value: max(0, percent - 7 + 7 * eased))
+        }
+        let sample: [(String, Double)] = [("Xcode", 6.8), ("Google Chrome", 5.9), ("Simulator", 3.2), ("Slack", 1.9), ("Figma", 1.7),
+                                          ("Docker", 1.6), ("Music", 0.9), ("Mail", 0.7), ("Safari", 0.6), ("Finder", 0.4)]
+        let listed = sample.prefix(apps).map { AppMemory(name: $0.0, bytes: bytes($0.1 * installed / 36)) }
+        return Monitor(sensors: [], cpuLoad: 0.4, thermalState: .nominal, history: [], memory: memory, memoryHistory: history,
+                       appMemory: listed, sampledAt: read, appMemoryState: appState)
+    }
+
     static func firstReading() -> Monitor {
         Monitor(sensors: [], cpuLoad: nil, thermalState: .nominal, history: [], sampledAt: referenceDate,
-                temperatureState: .loading, processState: .loading, fanState: .loading)
+                temperatureState: .loading, memoryState: .loading, processState: .loading, appMemoryState: .loading, fanState: .loading)
     }
 
     /// Everything but the temperature, which is `state`.

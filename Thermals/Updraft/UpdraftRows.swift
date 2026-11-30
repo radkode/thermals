@@ -58,6 +58,52 @@ extension UpdraftRow where Accessory == EmptyView {
     }
 }
 
+/// A name and its value with a bar between them, as long as the value is large.
+struct UpdraftBarRow: View {
+    let name: String
+    let value: String
+    let valueInk: Updraft.Ink
+    /// 0 to 1.
+    let length: Double
+    let bar: Updraft.RGB
+    /// How much of the figure rises from the bar; 0 for none.
+    let weight: Double
+
+    static let height: CGFloat = 25
+    static let barHeight: CGFloat = 5
+    private static let longest = 176.0
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Text(name)
+                .fontWeight(.medium)
+                .ink(.secondary)
+                .textEdge()
+                .truncationMode(.middle)
+                .calm(.names)
+                .padding(.trailing, 8)
+                .frame(width: 124, alignment: .leading)
+            Capsule()
+                .fill(bar.color)
+                .frame(minWidth: 4, maxWidth: max(4, length * Self.longest))
+                .frame(height: Self.barHeight)
+                .fieldSource(weight: weight)
+                .frame(maxWidth: .infinity)
+            Text(value)
+                .fontWeight(.semibold)
+                .ink(valueInk)
+                .textEdge()
+                .calm(.values)
+                .frame(width: 60, alignment: .trailing)
+        }
+        .font(Updraft.font(.body))
+        .lineLimit(1)
+        // Rows slide and bars stretch, but a number never fades through another.
+        .contentTransition(.identity)
+        .frame(height: Self.height)
+    }
+}
+
 /// A row that opens and closes the details under it.
 struct UpdraftDisclosure<Details: View>: View {
     let name: String

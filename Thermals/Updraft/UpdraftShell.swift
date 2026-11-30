@@ -62,6 +62,7 @@ struct UpdraftShell<Content: View, UpdateRow: View>: View {
                 .calm(.settingsToggle)
             }
         }
+        .frame(height: Updraft.Field.tabsHeight)
         .padding(.horizontal, -8)
     }
 
