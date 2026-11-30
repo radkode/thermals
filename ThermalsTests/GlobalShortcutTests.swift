@@ -64,8 +64,7 @@ struct GlobalShortcutTests {
         #expect(SendEventToEventTarget(keyEvent, GetApplicationEventTarget()) == noErr)
         #expect(invocations == 1)
         try await Task.sleep(for: .milliseconds(150))
-        #expect(controller.popover.isShown)
-        #expect(monitor.samplesProcesses || monitor.samplesHeatActivity || monitor.samplesAppMemory)
+        try await expectSampling(monitor, while: controller)
         let view = try #require(controller.popover.contentViewController?.view)
         #expect(view.frame.width == 400)
         #expect(view.frame.height > 300 && view.frame.height < 736)
@@ -75,10 +74,22 @@ struct GlobalShortcutTests {
         #expect(!monitor.samplesProcesses && !monitor.samplesHeatActivity && !monitor.samplesAppMemory)
         controller.toggle()
         #expect(controller.popover.isShown)
-        try await Task.sleep(for: .milliseconds(100))
-        #expect(monitor.samplesProcesses || monitor.samplesHeatActivity || monitor.samplesAppMemory)
+        try await expectSampling(monitor, while: controller)
         controller.close()
         #expect(!controller.popover.isShown)
+    }
+
+    /// Sampling starts when SwiftUI next updates the open popover, which can be late while the main thread is busy (#79).
+    /// Waits for it, then requires both, and says what state the app was in when either is missing.
+    private func expectSampling(_ monitor: Monitor, while controller: StatusItemController) async throws {
+        var sampling: Bool { monitor.samplesProcesses || monitor.samplesHeatActivity || monitor.samplesAppMemory }
+        let start = ContinuousClock.now
+        while !sampling, controller.popover.isShown, ContinuousClock.now - start < .seconds(2) {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        let state = "after \(ContinuousClock.now - start), app active \(NSApp.isActive), another app in front \(NSWorkspace.shared.frontmostApplication != NSRunningApplication.current)"
+        #expect(controller.popover.isShown, "The popover closed by itself \(state)")
+        #expect(sampling, "The open popover never started sampling \(state)")
     }
 
     @Test func shortcutSettingsFitAndExposeTheSelectedKey() throws {
