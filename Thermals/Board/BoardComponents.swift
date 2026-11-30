@@ -1,36 +1,5 @@
 import SwiftUI
 
-enum Format {
-    static func duration(_ seconds: TimeInterval) -> String {
-        let seconds = max(0, Int(seconds))
-        return seconds < 60 ? "\(seconds)s" : "\(seconds / 60)m \(seconds % 60)s"
-    }
-
-    static func degrees(_ celsius: Double, unit: TemperatureUnit = .celsius) -> String {
-        "\(Int(unit.value(celsius).rounded()))°"
-    }
-
-    static func percent(_ fraction: Double) -> String {
-        "\(Int((fraction * 100).rounded()))%"
-    }
-
-    static func watts(_ watts: Double) -> String {
-        "\(Int(watts.rounded()))W"
-    }
-
-    /// Binary gigabytes, as Activity Monitor counts them: one decimal under 100.
-    static func gigabytes(_ bytes: UInt64) -> String {
-        let value = Double(bytes) / 1_073_741_824
-        return value < 99.95 ? String(format: "%.1f", value) : "\(Int(value.rounded()))"
-    }
-
-    /// 24-hour local time, as departure boards show it; a 12-hour clock with AM/PM wouldn't fit five cells.
-    static func clock(_ date: Date, calendar: Calendar = .current) -> String {
-        let parts = calendar.dateComponents([.hour, .minute], from: date)
-        return String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
-    }
-}
-
 struct ColumnLabel: View {
     let text: String
     init(_ text: String) { self.text = text }
@@ -144,16 +113,6 @@ struct FlapButton: View {
 }
 
 extension ProcessInfo.ThermalState {
-    var boardTitle: String {
-        switch self {
-        case .nominal: "NOMINAL"
-        case .fair: "FAIR"
-        case .serious: "SERIOUS"
-        case .critical: "CRITICAL"
-        @unknown default: "UNKNOWN"
-        }
-    }
-
     var ink: Color {
         switch self {
         case .nominal: Board.steelLight
@@ -166,14 +125,6 @@ extension ProcessInfo.ThermalState {
 }
 
 extension MemoryPressure {
-    var boardTitle: String {
-        switch self {
-        case .normal: "NORMAL"
-        case .warn: "WARN"
-        case .critical: "CRITICAL"
-        }
-    }
-
     var ink: Color {
         switch self {
         case .normal: Board.steelLight
@@ -181,14 +132,6 @@ extension MemoryPressure {
         case .critical: Board.burnRed
         }
     }
-}
-
-extension EnvironmentValues {
-    /// Set by offscreen renders, where scroll views draw blank.
-    @Entry var snapshotRendering = false
-    @Entry var temperatureUnit = TemperatureUnit.celsius
-    @Entry var readingDate = Date.now
-    @Entry var sampleInterval: TimeInterval = 6
 }
 
 /// A labelled flap strip, right-aligned, for header stats.
@@ -378,71 +321,6 @@ struct LensBar: View {
         }
         .frame(height: 10)
         .frame(maxWidth: .infinity)
-    }
-}
-
-protocol FlapTabOption: CaseIterable, Hashable where AllCases: RandomAccessCollection {
-    var title: String { get }
-}
-
-enum BoardKind: String, FlapTabOption {
-    case heat, cpu, ram
-
-    var title: String {
-        switch self {
-        case .heat: "HEAT"
-        case .cpu: "CPU"
-        case .ram: "RAM"
-        }
-    }
-}
-
-/// What the menu bar item shows.
-enum MenuBarItem: String, FlapTabOption {
-    case temperature, load, both
-
-    var title: String {
-        switch self {
-        case .temperature: "TEMP"
-        case .load: "LOAD"
-        case .both: "BOTH"
-        }
-    }
-}
-
-/// How often readings refresh.
-enum SampleRate: String, FlapTabOption {
-    case three, six, ten
-
-    var seconds: TimeInterval {
-        switch self {
-        case .three: 3
-        case .six: 6
-        case .ten: 10
-        }
-    }
-
-    var title: String { "\(Int(seconds)) S" }
-}
-
-/// How temperatures are shown. Readings, bands and colors stay in Celsius; only the displayed number converts.
-enum TemperatureUnit: String, FlapTabOption {
-    case celsius, fahrenheit
-
-    static var system: TemperatureUnit { Locale.current.measurementSystem == .us ? .fahrenheit : .celsius }
-
-    var title: String {
-        switch self {
-        case .celsius: "°C"
-        case .fahrenheit: "°F"
-        }
-    }
-
-    func value(_ celsius: Double) -> Double {
-        switch self {
-        case .celsius: celsius
-        case .fahrenheit: celsius * 9 / 5 + 32
-        }
     }
 }
 
