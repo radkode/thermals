@@ -116,3 +116,93 @@ static float threads(float2 p, float2 size, float vigor, float tm) {
     float3 lit = ground + hot * columns * (threads(p, size, vigor, time) * 1.5 + 0.035) * gain;
     return finish(lit, ground, dim, saturation, local, time);
 }
+
+// Straight runs between kinks, the way a discharge channel breaks.
+static float angularNoise(float x, float seed, float t) {
+    float i = floor(x);
+    return mix(valueNoise(float2(i * 1.31 + seed, t)), valueNoise(float2((i + 1.0) * 1.31 + seed, t)), fract(x)) - 0.5;
+}
+
+static float kink(float x, float seed, float t) {
+    return angularNoise(x / 26.0, seed, t) * 26.0 + angularNoise(x / 9.0, seed + 17.0, t * 1.7) * 10.0
+        + angularNoise(x / 3.5, seed + 31.0, t * 2.3) * 3.2;
+}
+
+// CPU: a bolt climbs from every core, they join into one channel and strike the reading.
+// `churn` and `travel` are `seconds` weighted by vigor and by each core's load, added up as time passes.
+// Where the spec multiplies time by a speed, these take its place, so a new reading never makes the bolts jump.
+[[ stitchable ]] half4 updraftStorm(float2 position, half4 color, float4 bounds, float seconds, float churn, float vigor,
+                                    float dim, float saturation, float3 ground, float strike, float fan,
+                                    device const float *stops, int stopCount,
+                                    device const float *sources, int sourceCount,
+                                    device const float *travel, int travelCount,
+                                    device const float *zones, int zoneCount) {
+    float2 size = bounds.zw;
+    float2 local = position - bounds.xy;
+    float2 p = float2(local.x, size.y - local.y);
+    float axis = size.x * 0.5;
+    float crawl = 0.7 * seconds + 2.8 * churn;
+    float below = 1.0 - smoothstep(strike - 7.0, strike + 3.0, p.y);
+    float3 charge = ramp(vigor, stops, stopCount);
+    float3 lit = float3(0);
+
+    if (below > 0.0 && sourceCount >= 4) {
+        float trunk = kink(p.y, 71.0, crawl) * 1.05;
+        float cores = float(sourceCount / 4);
+        for (int i = 0; i + 3 < sourceCount; i += 4) {
+            float index = float(i / 4);
+            float2 origin = float2(sources[i], sources[i + 1]);
+            float dy = p.y - origin.y;
+            if (sources[i + 3] <= 0.0 || dy < 0.0) { continue; }
+            float load = saturate(sources[i + 3]);
+            float rise = dy / fan;
+            float joined = smoothstep(0.0, 0.82, rise);
+            float path = mix(origin.x, axis, joined);
+            // A bolt strays about 20 points from its path and its light is gone 50 points out.
+            if (abs(p.x - path) > 80.0) { continue; }
+            float own = rise < 0.82 ? kink(p.y, index * 13.0 + 5.0, crawl * 1.2) * 0.6 * smoothstep(0.0, 0.1, rise) : 0.0;
+            float x = path + mix(own, trunk, smoothstep(0.4, 0.82, rise));
+            float d = abs(p.x - x);
+            // Current surges up the channel, faster from busier cores.
+            float carried = i / 4 < travelCount ? travel[i / 4] : 0.0;
+            float surge = pow(0.5 + 0.5 * sin(dy * 0.05 - (3.0 * seconds + 7.0 * carried) + index * 1.9), 6.0);
+            float flicker = (0.8 + 0.2 * valueNoise(float2(seconds * 8.0, index * 3.0))) * (1.0 + 1.1 * surge);
+            // Joined, the channel carries the same total whatever the core count.
+            float share = 1.0 - (1.0 - 2.16 / max(1.0, cores)) * joined;
+            // A twig splits off each bolt and dies away.
+            float beat = seconds * 1.4 + index * 0.37;
+            float split = floor(beat);
+            float age = 1.0 - fract(beat);
+            float along = p.y - (origin.y + (0.2 + 0.55 * hash21(float2(split, index))) * fan);
+            float reach = 14.0 + 20.0 * hash21(float2(split * 1.7, index + 3.0));
+            float twig = 0.0;
+            if (along > 0.0 && along < reach) {
+                float side = hash21(float2(split, index + 9.0)) > 0.5 ? 1.0 : -1.0;
+                float offset = abs(p.x - (x + side * along * 0.6 + angularNoise(p.y / 4.0, index + split, crawl) * 2.0));
+                twig = exp(-offset * offset * 3.0) * (1.0 - along / reach) * age * age * 0.55 * load;
+            }
+            lit += ramp(load, stops, stopCount) * flicker * below
+                * (share * exp(-d * d * (2.6 - 1.4 * load - 0.8 * joined)) * (0.3 + load) + exp(-d * 0.3) * load * (0.13 * share + 0.05 * joined) + twig);
+            lit += exp(-d * d * 6.5) * 0.42 * load * share * below * flicker;
+        }
+        // Forks leave the main channel and die away.
+        float foot = sources[1] + fan;
+        for (int k = 0; k < 3; k++) {
+            float fork = float(k);
+            float beat = 1.2 * seconds + 1.6 * churn + fork * 0.41;
+            float split = floor(beat);
+            float age = 1.0 - fract(beat);
+            float along = p.y - (foot + (0.1 + 0.6 * hash21(float2(split, fork + 2.0))) * (strike - foot));
+            float reach = 34.0 + 56.0 * hash21(float2(split * 1.3, fork));
+            if (along < 0.0 || along > reach) { continue; }
+            float side = hash21(float2(split, fork + 9.0)) > 0.5 ? 1.0 : -1.0;
+            float d = abs(p.x - (axis + trunk + side * along * 0.6 + angularNoise(p.y / 6.0, split + fork * 7.0, crawl) * 5.0));
+            lit += charge * (exp(-d * d * 2.6) + exp(-d * 0.5) * 0.1) * (1.0 - along / reach) * age * age * 0.8 * smoothstep(0.15, 0.6, vigor) * below;
+        }
+    }
+    // Where it lands.
+    float2 q = (p - float2(axis + kink(strike, 71.0, crawl) * 1.05, strike)) * float2(1.0, 1.5);
+    float r = length(q);
+    lit += charge * (exp(-r * r * 0.02) * 0.4 + exp(-r * 0.22) * 0.3) * (0.3 + 0.9 * vigor) + exp(-r * r * 0.14) * 0.55 * vigor;
+    return finish(ground + lit * calm(local, zones, zoneCount), ground, dim, saturation, local, seconds);
+}

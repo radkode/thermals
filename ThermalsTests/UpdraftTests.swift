@@ -74,7 +74,7 @@ struct UpdraftTests {
 
     @Test func fieldInputsStayWithinTheShaderLimits() {
         let zones = (0..<20).map { (FieldMark.Kind.calm(CalmZone(id: $0, strength: 0.1)), CGRect(x: 0, y: CGFloat($0) * 10, width: 5, height: 5)) }
-        let sources = (0..<40).map { _ in (FieldMark.Kind.source(weight: 1), CGRect(x: 0, y: 0, width: 4, height: 1)) }
+        let sources = (0..<Updraft.Field.maxSources + 8).map { _ in (FieldMark.Kind.source(weight: 1), CGRect(x: 0, y: 0, width: 4, height: 1)) }
         let uniforms = FieldUniforms(marks: zones + sources, height: 100)
         #expect(uniforms.calm.count == Updraft.Field.maxCalmZones * 5)
         #expect(uniforms.sources.count == Updraft.Field.maxSources * 4)
@@ -88,7 +88,7 @@ struct UpdraftTests {
         let rate = 0.85
         func time(at seconds: Double) -> Double {
             _ = clock.advance(to: start.addingTimeInterval(seconds), toward: shape)
-            return clock.time
+            return clock.phase.heat
         }
         let origin = time(at: 0)
         #expect(clock.ticks == 1)
@@ -99,7 +99,7 @@ struct UpdraftTests {
         let hitch: Double = time(at: 5) - origin
         #expect(abs(hitch - frame - rate * 0.1) < 1e-9, "A stalled frame must not jump the field forward")
         _ = clock.hold(at: shape)
-        #expect(clock.time - origin == hitch)
+        #expect(clock.phase.heat - origin == hitch)
         #expect(time(at: 3_600) - origin == hitch, "Time the field spent held must not reach the shader")
         clock.stop()
         #expect(time(at: 7_200) - origin == hitch, "Time the popover spent closed must not reach the shader")
@@ -112,7 +112,8 @@ struct UpdraftTests {
         #expect(FieldFigure.heat(HeatLevel(celsius: 105)).vigor == 1)
         let half: Double = FieldFigure.heat(HeatLevel(position: 0.5)).vigor
         #expect(abs(half - 0.5) < 1e-9)
-        let fastest: Double = FieldFigure.heat(HeatLevel(celsius: 105)).rate
+        let hottest = FieldFigure.heat(HeatLevel(celsius: 105)).shape(sources: [])
+        let fastest: Double = FieldPhase(seconds: 1, holding: hottest).heat
         #expect(abs(fastest - 1.27) < 1e-9)
         #expect(FieldMode.live.dim == 1)
         #expect(FieldMode.live.saturation == 1)
@@ -192,7 +193,7 @@ struct UpdraftTests {
             try write(try render(view), "popover-\(name)")
             let field = try render(view.environment(\.inkAudit, audit))
             let shellInk = "\(name): three tabs, the gear, the freshness text and both halves of Quit"
-            if board == .heat && !settings { #expect(audit.samples.count > 7, "\(shellInk), and the HEAT board's own") }
+            if board != .ram && !settings { #expect(audit.samples.count > 7, "\(shellInk), and the board's own") }
             else { #expect(audit.samples.count == 7, "\(shellInk)") }
             for sample in audit.samples where !sample.edged {
                 let ratio = worstContrast(of: sample.ink, on: field, in: sample.frame)
@@ -216,7 +217,7 @@ struct UpdraftTests {
             let split = try render(popover(PreviewMonitors.hot(), board, height: 736, updraft: false))
             #expect(try bytes(split) != bytes(laptop), "\(board) must change when the default is on")
         }
-        #expect(try render(popover(PreviewMonitors.largeMachine(), .cpu, height: 736)).pixelsHigh == 736 * 2)
+        #expect(try render(popover(PreviewMonitors.largeMachine(), .cpu, height: 736)).pixelsHigh < 736 * 2, "48 cores must fit a laptop")
         #expect(try render(popover(PreviewMonitors.largeMachine(), .cpu, height: 520)).pixelsHigh == 520 * 2)
     }
 
@@ -227,7 +228,7 @@ struct UpdraftTests {
         defer { defaults.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain) }
         // The argument domain outranks saved preferences and is never written to disk.
         func shellInk(_ enabled: Bool) throws -> Int {
-            defaults.setVolatileDomain(arguments.merging([Updraft.defaultsKey: enabled, "board": BoardKind.cpu.rawValue]) { $1 }, forName: UserDefaults.argumentDomain)
+            defaults.setVolatileDomain(arguments.merging([Updraft.defaultsKey: enabled, "board": BoardKind.ram.rawValue]) { $1 }, forName: UserDefaults.argumentDomain)
             let audit = InkAudit()
             _ = try render(PopoverView(monitor: PreviewMonitors.hot()).environment(\.snapshotRendering, true).environment(\.inkAudit, audit))
             return audit.samples.count
@@ -405,6 +406,27 @@ struct UpdraftTests {
         }
         let worst = near.map { worstContrast(of: ink, on: field, in: CGRect(x: CGFloat($0[0]) / scale, y: CGFloat($0[1]) / scale, width: 0.5 / scale, height: 0.5 / scale)) }
         return (worst.min() ?? 0, covered)
+    }
+
+    /// Writes `view` as a snapshot and checks all of its text against the field behind it.
+    func auditContrast(_ name: String, _ view: some View, display: Int, atLeast texts: Int) throws {
+        let audit = InkAudit()
+        let drawn = try render(view)
+        try write(drawn, name)
+        let field = try render(view.environment(\.inkAudit, audit))
+        #expect(audit.samples.count > texts, "\(name): the board's text must be audited, not only the shell's")
+        let edged = audit.samples.filter(\.edged)
+        #expect(edged.count == display, "\(name): a reading is a number and its unit, and a missing one is neither")
+        for sample in edged {
+            let (ratio, covered) = worstEdgedContrast(of: sample.ink, drawn: drawn, on: field, in: sample.frame)
+            #expect(covered > 300, "\(name): the glyphs must be found for this to measure anything")
+            #expect(ratio >= 4.5, "\(name): display ink at \(sample.frame) reaches only \(ratio):1")
+        }
+        for sample in audit.samples where !sample.edged {
+            let ratio = worstContrast(of: sample.ink, on: field, in: sample.frame)
+            #expect(ratio >= 4.5, "\(name): ink at \(sample.frame) reaches only \(ratio):1")
+        }
+        #expect(audit.samples.allSatisfy { $0.frame.minX >= 0 && $0.frame.maxX <= Board.popoverWidth }, "\(name): text must stay inside the popover")
     }
 
     /// The spec's audit: the ink, composited over each field pixel behind it, against that pixel.

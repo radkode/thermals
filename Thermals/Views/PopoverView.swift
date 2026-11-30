@@ -94,8 +94,8 @@ struct PopoverView: View {
         if updraft {
             UpdraftShell(board: selection, settingsOpen: settingsOpen, toggleSettings: { showsSettings.toggle() },
                          freshness: settingsOpen ? "⌘, Settings" : Updraft.freshness(readingState, board: board, at: now, interval: monitor.rate.seconds),
-                         retry: showsUpdraftHeat && fieldMode(at: now) == .held ? ("Retry CPU temperature reading", { Task { await monitor.refresh() } }) : nil,
-                         contentSpacing: showsUpdraftHeat ? 6 : 12) {
+                         retry: fieldMode(at: now) == .held ? updraftSource.map { ("Retry \($0) reading", { Task { await monitor.refresh() } }) } : nil,
+                         contentSpacing: updraftSource == nil ? 12 : 6) {
                 content()
             } updateRow: {
                 if let version = updater?.available { updateRow(version) }
@@ -111,13 +111,25 @@ struct PopoverView: View {
         }
     }
 
-    /// HEAT has the only figure so far; CPU, RAM and Settings stay on the bare ground.
+    /// RAM and Settings stay on the bare ground until their slices.
     private var figure: FieldFigure {
-        guard board == .heat, !settingsOpen, monitor.temperatureState.sampledAt != nil, let celsius = monitor.cpuTemperature else { return .none }
-        return .heat(HeatLevel(celsius: celsius.rounded()))
+        guard !settingsOpen, readingState.sampledAt != nil else { return .none }
+        switch board {
+        case .heat: return monitor.cpuTemperature.map { .heat(HeatLevel(celsius: $0.rounded())) } ?? .none
+        case .cpu: return monitor.coreLoads.isEmpty ? .none : monitor.cpuLoad.map { .storm(load: $0) } ?? .none
+        case .ram: return .none
+        }
     }
 
-    private var showsUpdraftHeat: Bool { updraft && board == .heat && !settingsOpen }
+    /// What the open Updraft board reads; nil where the split-flap board still stands in.
+    private var updraftSource: String? {
+        guard updraft, !settingsOpen else { return nil }
+        return switch board {
+        case .heat: "CPU temperature"
+        case .cpu: "CPU load"
+        case .ram: nil
+        }
+    }
 
     private func fieldMode(at now: Date) -> FieldMode {
         guard readingState.sampledAt != nil else { return .off }
@@ -157,6 +169,7 @@ struct PopoverView: View {
                 UpdraftHeatBoard(monitor: monitor, open: Binding(get: { preview ? previewOpen : openSections }, set: { openSections = $0 }),
                                  visible: panelIsVisible) { storedBoard = .cpu }
             case .heat: HeatBoard(monitor: monitor) { storedBoard = .cpu }
+            case .cpu where updraft: UpdraftCPUBoard(monitor: monitor)
             case .cpu: CPUBoard(monitor: monitor)
             case .ram: RAMBoard(monitor: monitor)
             }

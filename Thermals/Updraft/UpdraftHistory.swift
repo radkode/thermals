@@ -36,6 +36,8 @@ struct UpdraftHistory: View {
     let values: [TimedValue]
     let state: ReadingState
     let name: String
+    /// What Retry reads again, when that is not `name`.
+    var source: String?
     let ramp: Updraft.Ramp
     /// Where a value sits on `ramp`.
     let position: (Double) -> Double
@@ -130,7 +132,7 @@ struct UpdraftHistory: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if let retry {
-                    UpdraftPill(title: "Retry", accessibilityName: "Retry \(name) reading") { Task { await retry() } }
+                    UpdraftPill(title: "Retry", accessibilityName: "Retry \(source ?? name) reading") { Task { await retry() } }
                 }
             } else {
                 Text(state == .loading ? "Collecting readings" : recent.isEmpty ? "No recent readings" : "Waiting for the next reading")

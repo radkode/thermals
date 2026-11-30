@@ -33,6 +33,7 @@ struct UpdraftRow<Accessory: View>: View {
                 .fontWeight(detail ? .regular : .medium)
                 .ink(detail ? .tertiary : nameInk)
                 .textEdge()
+                .truncationMode(.middle)
                 .calm(.names)
                 .padding(.leading, detail ? 14 : 0)
             Spacer(minLength: 0)
@@ -52,8 +53,8 @@ struct UpdraftRow<Accessory: View>: View {
 }
 
 extension UpdraftRow where Accessory == EmptyView {
-    init(name: String, value: String, valueInk: Updraft.Ink = .primary, detail: Bool = false) {
-        self.init(name: name, value: value, valueInk: valueInk, detail: detail) { EmptyView() }
+    init(name: String, value: String, nameInk: Updraft.Ink = .secondary, valueInk: Updraft.Ink = .primary, detail: Bool = false) {
+        self.init(name: name, value: value, nameInk: nameInk, valueInk: valueInk, detail: detail) { EmptyView() }
     }
 }
 

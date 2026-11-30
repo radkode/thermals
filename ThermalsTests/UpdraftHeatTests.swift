@@ -40,25 +40,9 @@ extension UpdraftTests {
 
     @Test func heatTextKeepsContrastInEveryState() throws {
         for state in heatStates {
-            let audit = InkAudit()
-            let view = popover(state.monitor, .heat, height: state.height, unit: state.unit, open: state.open, updater: state.updater)
-            let drawn = try render(view)
-            try write(drawn, "heat-\(state.name)")
-            let field = try render(view.environment(\.inkAudit, audit))
-            #expect(audit.samples.count > 20, "\(state.name): the board's text must be audited, not only the shell's")
-            let display = audit.samples.filter(\.edged)
-            #expect(display.count == (state.hasReading ? 2 : 0), "\(state.name): a reading is a number and its degree mark, and a missing one is neither")
-            for sample in display {
-                let (ratio, covered) = worstEdgedContrast(of: sample.ink, drawn: drawn, on: field, in: sample.frame)
-                #expect(covered > 300, "\(state.name): the glyphs must be found for this to measure anything")
-                #expect(ratio >= 4.5, "\(state.name): display ink at \(sample.frame) reaches only \(ratio):1")
-            }
-            let worst = audit.samples.filter { !$0.edged }
-                .map { (ratio: worstContrast(of: $0.ink, on: field, in: $0.frame), frame: $0.frame) }
-                .min { $0.ratio < $1.ratio }
-            let lowest = try #require(worst)
-            #expect(lowest.ratio >= 4.5, "\(state.name): ink at \(lowest.frame) reaches only \(lowest.ratio):1")
-            #expect(audit.samples.allSatisfy { $0.frame.minX >= 0 && $0.frame.maxX <= Board.popoverWidth }, "\(state.name): text must stay inside the popover")
+            try auditContrast("heat-\(state.name)",
+                              popover(state.monitor, .heat, height: state.height, unit: state.unit, open: state.open, updater: state.updater),
+                              display: state.hasReading ? 2 : 0, atLeast: 20)
         }
     }
 
@@ -185,8 +169,8 @@ extension UpdraftTests {
         let now = PreviewMonitors.referenceDate
         let six = (1...6).map { ProcessLoad(name: "App \($0)", percent: Double(60 - $0)) }
         let busiest = HeatActivity(process: six[0], date: now.addingTimeInterval(-20))
-        func rows(_ processes: [ProcessLoad], _ state: ReadingState, _ activity: HeatActivity? = nil) -> Updraft.HeatProcesses {
-            Updraft.HeatProcesses(processes, state: state, activity: activity, at: now)
+        func rows(_ processes: [ProcessLoad], _ state: ReadingState, _ activity: HeatActivity? = nil) -> Updraft.RunningProcesses {
+            Updraft.RunningProcesses(processes, state: state, activity: activity, at: now)
         }
         #expect(rows(six, .available(now)) == .ranked(Array(six.prefix(5))))
         #expect(rows(six, .available(now.addingTimeInterval(-46))) == .message("Waiting for a fresh sample"))
