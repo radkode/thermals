@@ -383,13 +383,15 @@ extension Updraft {
 
         /// Until the list is sampled, the last process known to be busy stands in for it.
         init(_ processes: [ProcessLoad], state: ReadingState, activity: HeatActivity?, at now: Date) {
+            // The popover's clock ticks once a second, so a new sample can be a moment ahead of it.
+            func isFresh(_ date: Date) -> Bool { HeatActivity.isFresh(date, at: max(now, min(date, now.addingTimeInterval(2)))) }
             switch state {
             case let .available(date):
-                self = !HeatActivity.isFresh(date, at: now) ? .message("Waiting for a fresh sample")
+                self = !isFresh(date) ? .message("Waiting for a fresh sample")
                     : processes.isEmpty ? .message("No active processes in this sample")
                     : .ranked(Array(processes.prefix(Self.limit)))
             case .loading:
-                self = activity.flatMap { $0.isFresh(at: now) ? $0.process : nil }.map { .ranked([$0]) } ?? .message("Sampling")
+                self = activity.flatMap { isFresh($0.date) ? $0.process : nil }.map { .ranked([$0]) } ?? .message("Sampling")
             case .unavailable, .failed:
                 self = .message("Process activity unavailable")
             }

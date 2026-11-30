@@ -175,6 +175,10 @@ extension UpdraftTests {
         }
         #expect(rows(six, .available(now)) == .ranked(Array(six.prefix(5))))
         #expect(rows(six, .available(now.addingTimeInterval(-46))) == .message("Waiting for a fresh sample"))
+        #expect(rows(six, .available(now.addingTimeInterval(0.8))) == .ranked(Array(six.prefix(5))),
+                "A sample taken since the popover's clock last ticked is current")
+        #expect(rows([], .loading, HeatActivity(process: six[0], date: now.addingTimeInterval(0.8))) == .ranked([six[0]]))
+        #expect(rows(six, .available(now.addingTimeInterval(10))) == .message("Waiting for a fresh sample"))
         #expect(rows([], .available(now)) == .message("No active processes in this sample"))
         #expect(rows([], .loading, busiest) == .ranked([six[0]]))
         #expect(rows([], .loading, HeatActivity(process: six[0], date: now.addingTimeInterval(-60))) == .message("Sampling"))
