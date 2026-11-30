@@ -46,7 +46,7 @@ struct GlobalShortcutTests {
         _ = try #require(controller.item.button?.window, "The system must attach the status item before it can anchor a popover")
         // AppKit connects the status-item scene asynchronously, after creating its local NSWindow.
         try await Task.sleep(for: .milliseconds(150))
-        #expect(!monitor.samplesProcesses && !monitor.samplesHeatActivity && !monitor.samplesAppMemory)
+        #expect(!monitor.samplesProcesses && !monitor.samplesAppMemory)
         var invocations = 0
         let shortcut = GlobalShortcut(defaults: defaults) {
             invocations += 1
@@ -71,7 +71,7 @@ struct GlobalShortcutTests {
         #expect(controller.item.button?.image?.isTemplate == false)
         #expect(SendEventToEventTarget(keyEvent, GetApplicationEventTarget()) == noErr)
         #expect(!controller.popover.isShown)
-        #expect(!monitor.samplesProcesses && !monitor.samplesHeatActivity && !monitor.samplesAppMemory)
+        #expect(!monitor.samplesProcesses && !monitor.samplesAppMemory)
         controller.toggle()
         #expect(controller.popover.isShown)
         try await expectSampling(monitor, while: controller)
@@ -82,7 +82,7 @@ struct GlobalShortcutTests {
     /// Sampling starts when SwiftUI next updates the open popover, which can be late while the main thread is busy (#79).
     /// Waits for it, then requires both, and says what state the app was in when either is missing.
     private func expectSampling(_ monitor: Monitor, while controller: StatusItemController) async throws {
-        var sampling: Bool { monitor.samplesProcesses || monitor.samplesHeatActivity || monitor.samplesAppMemory }
+        var sampling: Bool { monitor.samplesProcesses || monitor.samplesAppMemory }
         let start = ContinuousClock.now
         while !sampling, controller.popover.isShown, ContinuousClock.now - start < .seconds(2) {
             try await Task.sleep(for: .milliseconds(5))

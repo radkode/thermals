@@ -251,7 +251,7 @@ enum PreviewMonitors {
 
 #Preview("Heat, cool") { PopoverView(monitor: PreviewMonitors.cool(), pinnedBoard: .heat) }
 #Preview("Heat, hot") { PopoverView(monitor: PreviewMonitors.hot(), pinnedBoard: .heat) }
-#Preview("Updraft heat") { PopoverView(monitor: PreviewMonitors.burning(), pinnedBoard: .heat, previewUpdraft: true) }
+#Preview("Heat, burning") { PopoverView(monitor: PreviewMonitors.burning(), pinnedBoard: .heat) }
 #Preview("CPU, cool") { PopoverView(monitor: PreviewMonitors.cool(), pinnedBoard: .cpu) }
 #Preview("CPU, hot") { PopoverView(monitor: PreviewMonitors.hot(), pinnedBoard: .cpu) }
 #Preview("RAM, cool") { PopoverView(monitor: PreviewMonitors.cool(), pinnedBoard: .ram) }

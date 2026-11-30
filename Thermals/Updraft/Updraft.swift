@@ -2,8 +2,9 @@ import SwiftUI
 
 /// Colors, type and field constants of the Updraft popover. Values come from `docs/redesign/updraft.html`.
 enum Updraft {
-    /// Hidden default that swaps the popover to the Updraft shell.
-    static let defaultsKey = "updraftPopover"
+    static let width: CGFloat = 400
+    /// The tallest the popover may be on a screen with this much visible height.
+    static func height(available: CGFloat) -> CGFloat { max(0, available - 32) }
 
     static let ground = RGB(0x06, 0x08, 0x0B)
     static let contentInsets = EdgeInsets(top: 14, leading: 20, bottom: 14, trailing: 20)

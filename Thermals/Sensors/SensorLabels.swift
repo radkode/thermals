@@ -19,9 +19,6 @@ enum SensorLabels {
         ("ISP MTR Temp Sensor", "", "Camera ISP"),
     ]
 
-    /// The split-flap board's capitals.
-    static func label(for name: String) -> String { known(name)?.uppercased() ?? name }
-
     static func title(for name: String) -> String { known(name) ?? name }
 
     private static func known(_ name: String) -> String? {

@@ -1,10 +1,10 @@
 import Foundation
 
-protocol FlapTabOption: CaseIterable, Hashable where AllCases: RandomAccessCollection {
+protocol PickerOption: CaseIterable, Hashable where AllCases: RandomAccessCollection {
     var title: String { get }
 }
 
-enum BoardKind: String, FlapTabOption {
+enum BoardKind: String, PickerOption {
     case heat, cpu, ram
 
     var title: String {
@@ -17,7 +17,7 @@ enum BoardKind: String, FlapTabOption {
 }
 
 /// What the menu bar item shows.
-enum MenuBarItem: String, FlapTabOption {
+enum MenuBarItem: String, PickerOption {
     case temperature, load, both
 
     var title: String {
@@ -30,7 +30,7 @@ enum MenuBarItem: String, FlapTabOption {
 }
 
 /// How often readings refresh.
-enum SampleRate: String, FlapTabOption {
+enum SampleRate: String, PickerOption {
     case three, six, ten
 
     var seconds: TimeInterval {
@@ -45,7 +45,7 @@ enum SampleRate: String, FlapTabOption {
 }
 
 /// How temperatures are shown. Readings, bands and colors stay in Celsius; only the displayed number converts.
-enum TemperatureUnit: String, FlapTabOption {
+enum TemperatureUnit: String, PickerOption {
     case celsius, fahrenheit
 
     static var system: TemperatureUnit { Locale.current.measurementSystem == .us ? .fahrenheit : .celsius }

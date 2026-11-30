@@ -8,8 +8,8 @@ struct HeatActivity: Equatable {
 
     static func isFresh(_ date: Date, at now: Date) -> Bool { (0...45).contains(now.timeIntervalSince(date)) }
 
-    static func shouldSample(celsius: Double?, pressure: ProcessInfo.ThermalState, trend: TemperatureTrend?, visible: Bool) -> Bool {
-        visible || (celsius ?? 0) >= 75 || pressure == .serious || pressure == .critical || trend == .rising
+    static func shouldSample(celsius: Double?, pressure: ProcessInfo.ThermalState, trend: TemperatureTrend?) -> Bool {
+        (celsius ?? 0) >= 75 || pressure == .serious || pressure == .critical || trend == .rising
     }
 }
 

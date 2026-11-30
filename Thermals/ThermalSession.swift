@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 
 struct ThermalSession: Codable, Equatable {
     let startedAt: Date
@@ -75,5 +75,15 @@ struct ThermalSessions: Codable, Equatable {
         session.interrupted = interrupted
         last = session
         current = nil
+    }
+}
+
+extension ThermalSession {
+    static let help = "Start before a build or render and stop afterward for a local receipt. Measures the whole Mac and retains the latest completed session. Missing intervals are not estimated."
+
+    /// Whether the receipt reached the clipboard.
+    func copyReceipt(unit: TemperatureUnit) -> Bool {
+        NSPasteboard.general.clearContents()
+        return NSPasteboard.general.setString(receipt(unit: unit), forType: .string)
     }
 }

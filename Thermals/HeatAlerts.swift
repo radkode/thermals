@@ -2,7 +2,7 @@ import AppKit
 import Foundation
 import UserNotifications
 
-enum HeatAlertsSetting: String, FlapTabOption {
+enum HeatAlertsSetting: String, PickerOption {
     case on, off
 
     var title: String {
@@ -113,15 +113,6 @@ enum NotificationAccess: Equatable {
         case .notDetermined: self = .notRequested
         case .authorized, .provisional: self = alertsEnabled ? .allowed : .denied
         default: self = .denied
-        }
-    }
-
-    var message: String {
-        switch self {
-        case .checking: "Checking macOS notification permission…"
-        case .notRequested: "Permission needed. Allow notifications now, or macOS will ask at the first heat alert."
-        case .allowed: "Notifications allowed by macOS. Focus settings can still silence them."
-        case .denied: "Heat alerts are requested, but macOS notifications are blocked. Enable Thermals in Notifications settings."
         }
     }
 

@@ -13,6 +13,11 @@ struct FanReading: Identifiable, Equatable {
         guard let rpm, let minimum, let maximum, maximum > minimum else { return nil }
         return min(1, max(0, (rpm - minimum) / (maximum - minimum)))
     }
+
+    var spoken: String {
+        let speed = fraction.map { ", \(HeatLevel(loadPercent: ($0 * 100).rounded()).band.usageTitle.lowercased()) speed" }
+        return "Fan \(id), \(rpm.map { "\(Int($0.rounded())) RPM" } ?? "unavailable")\(speed ?? "")"
+    }
 }
 
 /// Fan speeds (`FNum`, `F<n>Ac`, `F<n>Mn`, `F<n>Mx`) and system power (`PSTR`) from the System Management Controller. Fanless Macs report no fans.
