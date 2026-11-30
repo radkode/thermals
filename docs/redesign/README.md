@@ -1,8 +1,8 @@
 # Updraft: the popover redesign
 
-Accepted by the owner on 2026-11-29. Tracked in [#90](https://github.com/radkode/thermals/issues/90). Until that work lands, [DESIGN.md](../../DESIGN.md) still describes the shipped split-flap board.
+Accepted by the owner on 2026-11-29. Tracked in [#90](https://github.com/radkode/thermals/issues/90). It became the popover in [#111](https://github.com/radkode/thermals/issues/111), and [DESIGN.md](../../DESIGN.md) describes it. This document keeps the prototype, how the popover is built, the rules for changing it and where it differs from the prototype.
 
-[`updraft.html`](./updraft.html) is the visual spec: an interactive prototype of the whole popover running on sample readings. The Swift build is checked against it. Open it in a browser; the panel on the left switches sample states.
+[`updraft.html`](./updraft.html) is the visual spec: an interactive prototype of the whole popover running on sample readings. The Swift build was checked against it, and `UpdraftTests.tokensMatchTheSpec` still checks its main colors. Open it in a browser; the panel on the left switches sample states.
 
 | HEAT | CPU | RAM |
 | --- | --- | --- |
@@ -35,13 +35,9 @@ Each board shows its reading as the physical thing it is. A near-black field car
 
 SwiftUI shader effects, at 30 frames per second while the popover is visible and none otherwise. The evidence, the cost measurements and the pitfalls are in [shader-feasibility.md](./shader-feasibility.md).
 
-## Where the build stands
+## How it is built
 
-The redesign lands on `main` slice by slice behind a hidden default, and the last slice flips it ([#90](https://github.com/radkode/thermals/issues/90)). Until then the shipped popover is the split-flap board and its snapshots do not change.
-
-- **Switching it on.** `defaults write com.radkode.thermals updraftPopover -bool true` and relaunch; `defaults delete com.radkode.thermals updraftPopover` goes back. Launching with `-updraftPopover YES` does the same for one run without saving anything.
-- **What is built.** The foundation ([#99](https://github.com/radkode/thermals/issues/99)): tokens, the field host, calm zones, the shader source with the HEAT plume, and the shell. HEAT ([#101](https://github.com/radkode/thermals/issues/101)), CPU ([#104](https://github.com/radkode/thermals/issues/104)) and RAM ([#106](https://github.com/radkode/thermals/issues/106)): each whole board and its states. Settings and the update row ([#108](https://github.com/radkode/thermals/issues/108)).
-- **What stands in.** Nothing. With the default on, no split-flap text is left. `newPopoverHasNoSplitFlapText` checks every screen through `SplitFlapKey`, and also checks that it finds the old popover's text. The key goes when the split-flap views do.
+It was built one slice at a time behind a hidden default: the foundation ([#99](https://github.com/radkode/thermals/issues/99)), HEAT ([#101](https://github.com/radkode/thermals/issues/101)), CPU ([#104](https://github.com/radkode/thermals/issues/104)), RAM ([#106](https://github.com/radkode/thermals/issues/106)) and Settings ([#108](https://github.com/radkode/thermals/issues/108)). [#111](https://github.com/radkode/thermals/issues/111) made it the only popover and removed the split-flap one. The `updraftPopover` default no longer does anything.
 
 Everything lives in `Thermals/Updraft/`:
 
@@ -56,16 +52,16 @@ Everything lives in `Thermals/Updraft/`:
 | `UpdraftCPUBoard.swift` | CPU. Grouping, labels and captions are pure functions on `Updraft`, tested in `UpdraftCPUTests`. |
 | `UpdraftRAMBoard.swift` | RAM. The tank, captions and app rows are pure functions on `Updraft`, tested in `UpdraftRAMTests`. |
 | `UpdraftReading.swift` | The large number with its unit and how it looks in water, the small readings beside it, and section headings. |
-| `UpdraftSettings.swift` | Settings, its segmented control and the update row. `PopoverView` builds one `SettingsModel`, and both Settings screens use it. |
+| `UpdraftSettings.swift` | Settings, its segmented control and the update row. `PopoverView` builds the `SettingsModel` it shows. |
 | `UpdraftHistory.swift` | The three-minute chart for any board: pass a ramp, a value's position on it and the least range to show. `HistoryTrace` places readings by time and splits the line where they are missing. |
 | `UpdraftRows.swift` | Rows, rows with a bar, disclosures, notes and the outlined button. |
 
-Rules for the slices that follow:
+Rules for changing it:
 
 - **Color text with `ink(_:)`, never `foregroundStyle`.** That is what lets a test hide the text, read the bare field behind each frame and measure contrast the way the prototype's audit does. Pass `\.inkAudit` to collect the frames.
 - **Display text stands on a `glyphEdge()`.** The prototype's audit skips the large number, and over the brightest threads it fell to 1.2:1. Thinning the field enough would remove the plume behind it, so a dark edge hugs the glyphs, as it does the chart's line. Place one uncolored copy behind all of the text, never one per glyph. The audit keeps the edge, hides the ink, and measures the pixels the glyphs cover and those within 1.5 points.
 - **Mark text with `calm(_:)`.** Views sharing a `CalmZone` are covered by one rectangle, and the shader reads at most 14. HEAT uses 13.
-- **Never put a field inside a periodic `TimelineView`.** SwiftUI rechecks everything inside one on every frame of the field, although its value changes once a second. See [shader-feasibility.md](./shader-feasibility.md). `PopoverView` uses `SecondClock` for Updraft, which also stops while the popover is closed.
+- **Never put a field inside a periodic `TimelineView`.** SwiftUI rechecks everything inside one on every frame of the field, although its value changes once a second. See [shader-feasibility.md](./shader-feasibility.md). `PopoverView` uses `SecondClock`, which also stops while the popover is closed.
 - **State that must survive scrolling lives in `PopoverView`.** `ViewThatFits` keeps a natural and a scrolling copy of the board, each with its own `@State`, so a section opened in one would be closed in the other.
 - **The live field eases and nothing else does.** `FieldClock` moves level, vigor and sources toward each reading, and speed follows the eased vigor. A field that has just appeared starts at its reading. Bars and rows use `Updraft.settle`; numbers change at once.
 - **Ramps reach the shader as arguments.** `ramp` takes any `Updraft.Ramp`, so a color is written once, in the tokens.
@@ -82,8 +78,8 @@ Rules for the slices that follow:
 
 ## What it needs from the model
 
-- The process list while HEAT is open. `BoardSampling` asks for it only with the default on; the shipped HEAT still samples the busiest process every 30 seconds. Until the first sample arrives, HEAT shows the last process known to be busy if it is under 45 seconds old, or else says it is sampling, and the plume rises from that row.
-- Nothing else new. Per-core load, memory parts, cached memory, swap and both pressure states already exist.
+- The process list while HEAT or CPU is open, and app footprints while RAM is open (`BoardSampling`). Until the first sample arrives, HEAT and CPU show the last process known to be busy if it is under 45 seconds old, or else say they are sampling. On HEAT, the plume rises from that row.
+- Per-core load, memory parts, cached memory, swap and both pressure states.
 
 ## Reading the prototype
 
@@ -98,6 +94,6 @@ Rules for the slices that follow:
 - Where Settings differs from the prototype: it also shows when heat alerts fire, the check for notification permission, a failed permission request, a shortcut that could not be registered, and a login item that could not be changed. The last note keeps what the shipped Settings says about bands, use and pressure.
 - All readings are samples. The work-session receipt, version number and episode times are illustrative.
 
-## Out of scope
+## Not part of this
 
-The menu bar reading, the app icon and thermals.dev keep the split-flap look until their own slices.
+The menu bar reading and the app icon keep the split-flap look. thermals.dev does too, and still shows the popover from before Updraft ([#112](https://github.com/radkode/thermals/issues/112)).

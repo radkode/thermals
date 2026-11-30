@@ -1,13 +1,13 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-10-28T17:32:14.131736+00:00",
+  "generatedAt": "2026-11-30T17:45:43.017766+00:00",
   "title": "Design System: Thermals",
   "extensions": {
     "colorMeta": {
-      "steel-frame": {
+      "ground": {
         "role": "neutral",
-        "displayName": "Steel Frame",
-        "canonical": "#2A2D31",
+        "displayName": "Ground",
+        "canonical": "#06080B",
         "tonalRamp": [
           "#090B0F",
           "#212428",
@@ -19,69 +19,39 @@
           "#EBEFF4"
         ]
       },
-      "flap-black": {
+      "ink": {
         "role": "neutral",
-        "displayName": "Flap Black",
-        "canonical": "#0B0B0D",
+        "displayName": "Ink",
+        "canonical": "#F4F5F6",
         "tonalRamp": [
-          "#0B0B0D",
-          "#242426",
-          "#3F3F42",
-          "#5D5D60",
-          "#808083",
-          "#A4A4A7",
-          "#CACACD",
-          "#EEEEF1"
+          "#0B0B0C",
+          "#232425",
+          "#3F4041",
+          "#5D5E5E",
+          "#7F8081",
+          "#A4A5A5",
+          "#CACACB",
+          "#EDEEEF"
         ]
       },
-      "flap-top": {
+      "on-fill": {
         "role": "neutral",
-        "displayName": "Flap Top",
-        "canonical": "#242529",
+        "displayName": "On Fill",
+        "canonical": "#0B0C0E",
         "tonalRamp": [
-          "#0A0B0E",
-          "#232428",
-          "#3E3F44",
-          "#5C5D62",
-          "#7F8085",
-          "#A3A4A9",
-          "#C9CAD0",
-          "#EDEEF4"
+          "#0A0B0D",
+          "#232426",
+          "#3E4042",
+          "#5C5E60",
+          "#7F8083",
+          "#A3A4A7",
+          "#C9CACD",
+          "#EDEEF2"
         ]
       },
-      "flap-bottom": {
+      "unlit": {
         "role": "neutral",
-        "displayName": "Flap Bottom",
-        "canonical": "#1B1C1F",
-        "tonalRamp": [
-          "#0A0B0E",
-          "#232427",
-          "#3E4043",
-          "#5C5D61",
-          "#7F8084",
-          "#A3A4A8",
-          "#C9CACE",
-          "#EDEEF3"
-        ]
-      },
-      "lens": {
-        "role": "neutral",
-        "displayName": "Lens",
-        "canonical": "#1E1F23",
-        "tonalRamp": [
-          "#0A0B0E",
-          "#232428",
-          "#3E3F44",
-          "#5C5D62",
-          "#7F8085",
-          "#A3A4AA",
-          "#C9CAD0",
-          "#EDEEF4"
-        ]
-      },
-      "steel-mid": {
-        "role": "neutral",
-        "displayName": "Steel Mid",
+        "displayName": "Unlit",
         "canonical": "#5B5E63",
         "tonalRamp": [
           "#090B0F",
@@ -94,69 +64,9 @@
           "#EBEFF5"
         ]
       },
-      "steel-light": {
-        "role": "neutral",
-        "displayName": "Steel Light",
-        "canonical": "#A7AAAF",
-        "tonalRamp": [
-          "#090B0F",
-          "#222428",
-          "#3D4044",
-          "#5B5E62",
-          "#7D8085",
-          "#A2A5AA",
-          "#C8CBD0",
-          "#EBEFF4"
-        ]
-      },
-      "letter-white": {
-        "role": "neutral",
-        "displayName": "Letter White",
-        "canonical": "#F2F2F2",
-        "tonalRamp": [
-          "#0B0B0B",
-          "#242424",
-          "#404040",
-          "#5D5D5D",
-          "#808080",
-          "#A4A4A4",
-          "#CACACA",
-          "#EEEEEE"
-        ]
-      },
-      "amber": {
-        "role": "secondary",
-        "displayName": "Departure Amber (heat HOT stop)",
-        "canonical": "#FFB000",
-        "tonalRamp": [
-          "#2C0000",
-          "#4D0000",
-          "#6F2700",
-          "#914900",
-          "#B86D00",
-          "#E09200",
-          "#FFB91F",
-          "#FFE48F"
-        ]
-      },
-      "burn-red": {
-        "role": "secondary",
-        "displayName": "Burn Red (heat max stop)",
-        "canonical": "#FF7073",
-        "tonalRamp": [
-          "#410000",
-          "#680000",
-          "#8F0000",
-          "#B70010",
-          "#E23539",
-          "#FF615D",
-          "#FF8A82",
-          "#FFCFC5"
-        ]
-      },
       "heat-cool": {
         "role": "primary",
-        "displayName": "Cool Steel Blue (heat stop 0)",
+        "displayName": "Cool Blue (heat stop 0)",
         "canonical": "#6F9CC8",
         "tonalRamp": [
           "#00092B",
@@ -171,7 +81,7 @@
       },
       "heat-warm": {
         "role": "primary",
-        "displayName": "Warm Letter Frost (heat stop 1/3)",
+        "displayName": "Frost (heat stop 1/3)",
         "canonical": "#DCE6EE",
         "tonalRamp": [
           "#060C11",
@@ -199,19 +109,334 @@
           "#FFECAB"
         ]
       },
+      "heat-hot": {
+        "role": "primary",
+        "displayName": "Amber (heat stop 2/3)",
+        "canonical": "#FFB000",
+        "tonalRamp": [
+          "#2C0000",
+          "#4D0000",
+          "#6F2700",
+          "#914900",
+          "#B86D00",
+          "#E09200",
+          "#FFB91F",
+          "#FFE48F"
+        ]
+      },
       "heat-burn-edge": {
         "role": "primary",
         "displayName": "Ember Orange (heat stop 0.85)",
+        "canonical": "#FF7030",
+        "tonalRamp": [
+          "#3C0000",
+          "#620000",
+          "#870000",
+          "#AD1E00",
+          "#D74B00",
+          "#FF7334",
+          "#FF9A5E",
+          "#FFD4AF"
+        ]
+      },
+      "heat-max": {
+        "role": "primary",
+        "displayName": "Red (heat stop 1)",
+        "canonical": "#FF4038",
+        "tonalRamp": [
+          "#450000",
+          "#6D0000",
+          "#950000",
+          "#BD0000",
+          "#E92523",
+          "#FF584C",
+          "#FF8272",
+          "#FFCFC2"
+        ]
+      },
+      "volt-idle": {
+        "role": "secondary",
+        "displayName": "Volt Idle",
+        "canonical": "#968CFF",
+        "tonalRamp": [
+          "#14004C",
+          "#26006D",
+          "#3D2590",
+          "#5848B4",
+          "#796DDD",
+          "#9C92FF",
+          "#C1B9FF",
+          "#E6E3FF"
+        ]
+      },
+      "volt-mid": {
+        "role": "secondary",
+        "displayName": "Volt Mid",
+        "canonical": "#C8BEFF",
+        "tonalRamp": [
+          "#0F002D",
+          "#26184B",
+          "#41356B",
+          "#5E538D",
+          "#8176B2",
+          "#A59BD9",
+          "#CBC1FF",
+          "#EEE4FF"
+        ]
+      },
+      "volt-full": {
+        "role": "secondary",
+        "displayName": "Volt Full",
+        "canonical": "#F5F2FF",
+        "tonalRamp": [
+          "#0C0A12",
+          "#25222C",
+          "#403E48",
+          "#5E5C67",
+          "#817E8A",
+          "#A5A3AF",
+          "#CBC8D5",
+          "#EFECF9"
+        ]
+      },
+      "volt-field-idle": {
+        "role": "secondary",
+        "displayName": "Volt Field Idle",
+        "canonical": "#5C4DF2",
+        "tonalRamp": [
+          "#1E006C",
+          "#270091",
+          "#3700B6",
+          "#4E36DC",
+          "#6B61FF",
+          "#8B8AFF",
+          "#AEB2FF",
+          "#DDE6FF"
+        ]
+      },
+      "volt-field-mid": {
+        "role": "secondary",
+        "displayName": "Volt Field Mid",
+        "canonical": "#B8A8FF",
+        "tonalRamp": [
+          "#120039",
+          "#280D59",
+          "#432E7A",
+          "#604E9C",
+          "#8271C3",
+          "#A696EB",
+          "#CCBCFF",
+          "#EFE0FF"
+        ]
+      },
+      "volt-field-full": {
+        "role": "secondary",
+        "displayName": "Volt Field Full",
+        "canonical": "#F2EDFF",
+        "tonalRamp": [
+          "#0C0914",
+          "#25212E",
+          "#413D4B",
+          "#5F5B6A",
+          "#827D8D",
+          "#A6A2B2",
+          "#CCC7D9",
+          "#F0EBFD"
+        ]
+      },
+      "water-low": {
+        "role": "secondary",
+        "displayName": "Water Low",
+        "canonical": "#78AAEB",
+        "tonalRamp": [
+          "#000137",
+          "#002057",
+          "#0E3F78",
+          "#2F5E9A",
+          "#5282C0",
+          "#75A7E8",
+          "#9ACEFF",
+          "#BDF2FF"
+        ]
+      },
+      "water-high": {
+        "role": "secondary",
+        "displayName": "Water High",
+        "canonical": "#CDE4FF",
+        "tonalRamp": [
+          "#000B1D",
+          "#132539",
+          "#2F4157",
+          "#4C5F76",
+          "#6D829B",
+          "#91A7C0",
+          "#B6CDE7",
+          "#DAF1FF"
+        ]
+      },
+      "water-reading": {
+        "role": "secondary",
+        "displayName": "Water Reading",
+        "canonical": "#A9CDF5",
+        "tonalRamp": [
+          "#000A26",
+          "#052544",
+          "#224263",
+          "#406083",
+          "#6283A8",
+          "#85A8CF",
+          "#AACEF6",
+          "#CEF3FF"
+        ]
+      },
+      "water-deep": {
+        "role": "secondary",
+        "displayName": "Water Deep",
+        "canonical": "#0A1C40",
+        "tonalRamp": [
+          "#000729",
+          "#102247",
+          "#2A3F66",
+          "#475D87",
+          "#6980AC",
+          "#8CA5D3",
+          "#B1CBFB",
+          "#D4EFFF"
+        ]
+      },
+      "water-lit": {
+        "role": "secondary",
+        "displayName": "Water Lit",
+        "canonical": "#5494EB",
+        "tonalRamp": [
+          "#000046",
+          "#001968",
+          "#003B8A",
+          "#1B5CAE",
+          "#4180D5",
+          "#65A6FE",
+          "#8ACDFF",
+          "#BAF2FF"
+        ]
+      },
+      "pressure-warn": {
+        "role": "secondary",
+        "displayName": "Pressure Warn",
+        "canonical": "#FFB000",
+        "tonalRamp": [
+          "#2C0000",
+          "#4D0000",
+          "#6F2700",
+          "#914900",
+          "#B86D00",
+          "#E09200",
+          "#FFB91F",
+          "#FFE48F"
+        ]
+      },
+      "pressure-critical": {
+        "role": "secondary",
+        "displayName": "Pressure Critical",
+        "canonical": "#FF7073",
+        "tonalRamp": [
+          "#390000",
+          "#5F0000",
+          "#84000F",
+          "#AA1D2E",
+          "#D44950",
+          "#FF7073",
+          "#FF9798",
+          "#FFCECB"
+        ]
+      },
+      "menubar-dark-cool": {
+        "role": "primary",
+        "displayName": "Menu Bar Dark Cool",
+        "canonical": "#6F9CC8",
+        "tonalRamp": [
+          "#00092B",
+          "#002549",
+          "#164269",
+          "#36618A",
+          "#5884AF",
+          "#7CA9D6",
+          "#A1D0FE",
+          "#C4F4FF"
+        ]
+      },
+      "menubar-dark-warm": {
+        "role": "primary",
+        "displayName": "Menu Bar Dark Warm",
+        "canonical": "#DCE6EE",
+        "tonalRamp": [
+          "#060C11",
+          "#1E252B",
+          "#394147",
+          "#565F66",
+          "#798289",
+          "#9DA6AE",
+          "#C2CCD4",
+          "#E6F0F8"
+        ]
+      },
+      "menubar-dark-warm-high": {
+        "role": "primary",
+        "displayName": "Menu Bar Dark Warm High",
+        "canonical": "#FFE3A3",
+        "tonalRamp": [
+          "#1A0500",
+          "#361F00",
+          "#533C00",
+          "#735A19",
+          "#977D3F",
+          "#BCA163",
+          "#E3C788",
+          "#FFECAB"
+        ]
+      },
+      "menubar-dark-hot": {
+        "role": "primary",
+        "displayName": "Menu Bar Dark Hot",
+        "canonical": "#FFB000",
+        "tonalRamp": [
+          "#2C0000",
+          "#4D0000",
+          "#6F2700",
+          "#914900",
+          "#B86D00",
+          "#E09200",
+          "#FFB91F",
+          "#FFE48F"
+        ]
+      },
+      "menubar-dark-burn-edge": {
+        "role": "primary",
+        "displayName": "Menu Bar Dark Burn Edge",
         "canonical": "#FF8355",
         "tonalRamp": [
-          "#3E0000",
-          "#640000",
-          "#8A0000",
-          "#B10F00",
-          "#DB4410",
-          "#FF6D41",
-          "#FF9569",
-          "#FFD2B6"
+          "#360000",
+          "#5B0000",
+          "#7F0000",
+          "#A42F00",
+          "#CD5626",
+          "#F77C4E",
+          "#FFA374",
+          "#FFD3B0"
+        ]
+      },
+      "menubar-dark-max": {
+        "role": "primary",
+        "displayName": "Menu Bar Dark Max",
+        "canonical": "#FF7073",
+        "tonalRamp": [
+          "#390000",
+          "#5F0000",
+          "#84000F",
+          "#AA1D2E",
+          "#D44950",
+          "#FF7073",
+          "#FF9798",
+          "#FFCECB"
         ]
       },
       "menubar-light-cool": {
@@ -306,21 +531,33 @@
       }
     },
     "typographyMeta": {
-      "display": {
-        "displayName": "Hero Flap",
-        "purpose": "Hero reading per board, 38x58pt cells."
+      "hero": {
+        "displayName": "Hero",
+        "purpose": "The large number on each board."
       },
       "title": {
-        "displayName": "Row Flap",
-        "purpose": "All row values, names, stats, tabs, clock; 11.5x19pt cells."
+        "displayName": "Title",
+        "purpose": "The Settings title."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Tabs, row names, values and side readings."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Captions, notes, the footer, segmented controls and outlined buttons."
       },
       "label": {
-        "displayName": "Column Label",
-        "purpose": "Column and stat labels, uppercase steel light."
+        "displayName": "Label",
+        "purpose": "Section titles, the chart axis, core loads and the session receipt."
       },
-      "readout": {
-        "displayName": "Range Readout",
-        "purpose": "Lamp meter low to high range."
+      "micro": {
+        "displayName": "Micro",
+        "purpose": "Core names, and core loads above 14 cores."
+      },
+      "tiny": {
+        "displayName": "Tiny",
+        "purpose": "Core names above 14 cores."
       },
       "menubar": {
         "displayName": "Menu Bar",
@@ -385,45 +622,63 @@
         "burn": 85,
         "1": 100
       },
-      "utilizationPositionMultiplier": 0.55
+      "utilizationPositionMultiplier": 0.55,
+      "popover": [
+        "#6F9CC8",
+        "#DCE6EE",
+        "#FFE3A3",
+        "#FFB000",
+        "#FF7030",
+        "#FF4038"
+      ]
     },
     "shadows": [
       {
-        "name": "lamp-glow",
-        "value": "0 0.5pt 3pt <lamp color at 70%>",
-        "purpose": "Lit lamps only."
+        "name": "reading",
+        "value": "0 0 11pt <ground at 85%>, 0 2pt 17pt <ground at 60%>",
+        "purpose": "Darkens the field around the large number."
+      },
+      {
+        "name": "glyph-edge",
+        "value": "4 copies of the number in ground color, blurred 2pt (6 copies in water)",
+        "purpose": "Keeps the large number at 4.5:1 over the brightest field."
+      },
+      {
+        "name": "text-edge",
+        "value": "0 1pt 4pt <ground at 90%>",
+        "purpose": "Small text the field passes near."
       }
     ],
     "motion": [
       {
-        "name": "flap-fall",
-        "value": "ease-in 0.08s",
-        "purpose": "Upper leaf falls."
+        "name": "field",
+        "value": "30 fps while open and live",
+        "purpose": "The plume, storm and tank. Still under Reduce Motion, no frames while closed."
       },
       {
-        "name": "flap-rise",
-        "value": "ease-out 0.1s",
-        "purpose": "Lower leaf rises."
-      },
-      {
-        "name": "flap-cascade",
-        "value": "28ms per cell",
-        "purpose": "Left-to-right stagger across a strip."
+        "name": "field-ease",
+        "value": "exponential, 4 per second",
+        "purpose": "A figure reaches a new reading in about a second."
       },
       {
         "name": "settle",
-        "value": "cubic-bezier(0.16, 1, 0.3, 1) 0.5s",
-        "purpose": "Processes sliding to a new rank."
+        "value": "cubic-bezier(0.16, 1, 0.3, 1) 0.9s",
+        "purpose": "Rows slide and bars stretch to a new reading."
       },
       {
-        "name": "hover",
-        "value": "ease-out 0.12s",
-        "purpose": "Quit hover to amber."
+        "name": "held",
+        "value": "ease-out 0.6s",
+        "purpose": "A stale figure dims and loses its color."
       },
       {
-        "name": "reduce-motion",
-        "value": "none",
-        "purpose": "Flips swap instantly; rank changes do not animate."
+        "name": "disclosure",
+        "value": "ease-out 0.2s",
+        "purpose": "The chevron of a row that opens."
+      },
+      {
+        "name": "recording",
+        "value": "ease-in-out 0.8s, once a second",
+        "purpose": "The recording dot breathes while the popover is open."
       }
     ],
     "breakpoints": [
@@ -435,140 +690,143 @@
   },
   "components": [
     {
-      "name": "Flap Strip (row)",
+      "name": "Reading",
       "kind": "custom",
-      "refersTo": "flap-strip-row",
-      "description": "Housed split-flap cells; every board value is set in one.",
-      "html": "<span class=\"ds-strip\"><span class=\"ds-cell\" style=\"color:#FF7073\">P</span><span class=\"ds-cell\" style=\"color:#FF7073\">M</span><span class=\"ds-cell\" style=\"color:#FF7073\">U</span><span class=\"ds-cell\" style=\"color:#FF7073\">&nbsp;</span><span class=\"ds-cell\" style=\"color:#FF7073\">T</span><span class=\"ds-cell\" style=\"color:#FF7073\">D</span><span class=\"ds-cell\" style=\"color:#FF7073\">I</span><span class=\"ds-cell\" style=\"color:#FF7073\">E</span><span class=\"ds-cell\" style=\"color:#FF7073\">6</span><span class=\"ds-cell\" style=\"color:#FF7073\">&nbsp;</span></span>",
-      "css": ".ds-strip{display:inline-flex;gap:1.5px;padding:1.5px;background:#0B0B0D;border-radius:2.5px;} .ds-cell{position:relative;display:inline-flex;align-items:center;justify-content:center;width:11.5px;height:19px;border-radius:1.5px;background:linear-gradient(#242529 0 50%,#1B1C1F 50% 100%);font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-weight:600;font-size:15px;line-height:1;} .ds-cell::after{content:'';position:absolute;left:0;right:0;top:50%;height:0.5px;background:rgba(11,11,13,.55);}"
+      "refersTo": "reading",
+      "description": "The large thin number and its unit, on a dark edge over the field.",
+      "html": "<span class=\"ds-reading\">97<span class=\"ds-degree\">°</span></span>",
+      "css": ".ds-reading{display:inline-flex;align-items:flex-start;padding:12px 28px;background:#06080B;color:#F4F5F6;font-family:-apple-system,'SF Pro Display',sans-serif;font-size:138px;font-weight:100;line-height:.92;letter-spacing:-.035em;font-variant-numeric:tabular-nums;} .ds-degree{margin:.12em 0 0 .04em;color:#FF4F33;font-size:.42em;font-weight:300;letter-spacing:0;}"
     },
     {
-      "name": "Flap Strip (hero)",
-      "kind": "custom",
-      "refersTo": "flap-strip-hero",
-      "description": "The hero reading at the top of each board, with hinge and axle pins.",
-      "html": "<span class=\"ds-hero\"><span class=\"ds-hcell\" style=\"color:#FF8355\">9</span><span class=\"ds-hcell\" style=\"color:#FF8355\">3</span><span class=\"ds-hcell\" style=\"color:#FF8355\">°</span></span>",
-      "css": ".ds-hero{display:inline-flex;gap:3px;padding:3px;background:#0B0B0D;border-radius:5px;} .ds-hcell{position:relative;display:inline-flex;align-items:center;justify-content:center;width:38px;height:58px;border-radius:3px;background:linear-gradient(#242529 0 50%,#1B1C1F 50% 100%);font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-weight:600;font-size:50px;line-height:1;} .ds-hcell::after{content:'';position:absolute;left:0;right:0;top:calc(50% - 1px);height:2px;background:#0B0B0D;} .ds-hcell::before{content:'';position:absolute;left:-2px;right:-2px;top:calc(50% - 3px);height:6px;background:linear-gradient(90deg,#5B5E63 2.5px,transparent 2.5px calc(100% - 2.5px),#5B5E63 calc(100% - 2.5px));}"
-    },
-    {
-      "name": "Flap Tabs",
+      "name": "Tabs",
       "kind": "nav",
-      "refersTo": "flap-tab",
-      "description": "Lamp plus 4-cell strip per option; the selected option's lamp lights amber.",
-      "html": "<div class=\"ds-tabs\"><button class=\"ds-tab ds-on\"><i class=\"ds-lamp\"></i><span class=\"ds-strip\"><span class=\"ds-cell\" style=\"color:#F2F2F2\">H</span><span class=\"ds-cell\" style=\"color:#F2F2F2\">E</span><span class=\"ds-cell\" style=\"color:#F2F2F2\">A</span><span class=\"ds-cell\" style=\"color:#F2F2F2\">T</span></span></button><button class=\"ds-tab\"><i class=\"ds-lamp\"></i><span class=\"ds-strip\"><span class=\"ds-cell\" style=\"color:#A7AAAF\">C</span><span class=\"ds-cell\" style=\"color:#A7AAAF\">P</span><span class=\"ds-cell\" style=\"color:#A7AAAF\">U</span><span class=\"ds-cell\" style=\"color:#A7AAAF\">&nbsp;</span></span></button></div>",
-      "css": ".ds-strip{display:inline-flex;gap:1.5px;padding:1.5px;background:#0B0B0D;border-radius:2.5px;} .ds-cell{position:relative;display:inline-flex;align-items:center;justify-content:center;width:11.5px;height:19px;border-radius:1.5px;background:linear-gradient(#242529 0 50%,#1B1C1F 50% 100%);font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-weight:600;font-size:15px;line-height:1;} .ds-cell::after{content:'';position:absolute;left:0;right:0;top:50%;height:0.5px;background:rgba(11,11,13,.55);} .ds-tabs{display:flex;gap:10px;background:#2A2D31;padding:14px;} .ds-tab{display:inline-flex;align-items:center;gap:5px;background:none;border:0;padding:0;cursor:pointer;} .ds-lamp{width:6px;height:6px;border-radius:50%;background:#1E1F23;} .ds-on .ds-lamp{background:#FFB000;box-shadow:0 .5px 3px rgba(255,176,0,.7);} .ds-tab:focus-visible{outline:1px solid #FFB000;outline-offset:2px;}"
+      "refersTo": "tab",
+      "description": "Heat, CPU and Memory. The selected tab is brighter and heavier.",
+      "html": "<span class=\"ds-tabs\"><b>Heat</b><span>CPU</span><span>Memory</span></span>",
+      "css": ".ds-tabs{display:inline-flex;gap:20px;padding:14px 20px;background:#06080B;color:rgba(244,245,246,.64);font:500 13px -apple-system,sans-serif;} .ds-tabs b{color:#F4F5F6;font-weight:600;}"
     },
     {
-      "name": "Quit Button",
+      "name": "Row",
+      "kind": "custom",
+      "refersTo": "row",
+      "description": "A name on the left and its value on the right.",
+      "html": "<span class=\"ds-row\"><span>Power source</span><b>Charging · 96 W</b></span>",
+      "css": ".ds-row{display:flex;justify-content:space-between;align-items:center;width:360px;height:23px;padding:8px 20px;background:#06080B;color:rgba(244,245,246,.86);font:500 13px -apple-system,sans-serif;font-variant-numeric:tabular-nums;} .ds-row b{color:#F4F5F6;font-weight:600;}"
+    },
+    {
+      "name": "Bar Row",
+      "kind": "custom",
+      "refersTo": "bar-row",
+      "description": "A process or app with a centered bar. On HEAT, the plume rises from the bar.",
+      "html": "<span class=\"ds-bar\"><span>Xcode</span><i></i><b>298%</b></span>",
+      "css": ".ds-bar{display:grid;grid-template-columns:124px 176px 60px;align-items:center;height:25px;padding:8px 20px;background:#06080B;color:rgba(244,245,246,.86);font:500 13px -apple-system,sans-serif;font-variant-numeric:tabular-nums;} .ds-bar i{justify-self:center;width:175px;height:5px;border-radius:2.5px;background:#FF4F33;} .ds-bar b{text-align:right;color:#FAE4B2;font-weight:600;}"
+    },
+    {
+      "name": "Outlined Button",
       "kind": "button",
-      "refersTo": "quit-button",
-      "description": "QUIT strip with a key segment; amber on hover.",
-      "html": "<button class=\"ds-quit\"><span class=\"ds-strip\"><span class=\"ds-cell\" style=\"color:currentColor\">Q</span><span class=\"ds-cell\" style=\"color:currentColor\">U</span><span class=\"ds-cell\" style=\"color:currentColor\">I</span><span class=\"ds-cell\" style=\"color:currentColor\">T</span></span><span class=\"ds-key\">⌘Q</span></button>",
-      "css": ".ds-strip{display:inline-flex;gap:1.5px;padding:1.5px;background:#0B0B0D;border-radius:2.5px;} .ds-cell{position:relative;display:inline-flex;align-items:center;justify-content:center;width:11.5px;height:19px;border-radius:1.5px;background:linear-gradient(#242529 0 50%,#1B1C1F 50% 100%);font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-weight:600;font-size:15px;line-height:1;} .ds-cell::after{content:'';position:absolute;left:0;right:0;top:50%;height:0.5px;background:rgba(11,11,13,.55);} .ds-quit{display:inline-flex;gap:3px;align-items:center;background:none;border:0;padding:0;color:#F2F2F2;cursor:pointer;transition:color .12s ease-out;} .ds-key{display:inline-flex;align-items:center;justify-content:center;width:26px;height:19px;border:1.5px solid #0B0B0D;border-radius:2.5px;background:#242529;color:#A7AAAF;font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-weight:600;font-size:13px;transition:color .12s ease-out;} .ds-quit:hover,.ds-quit:hover .ds-key,.ds-quit:focus-visible,.ds-quit:focus-visible .ds-key{color:#FFB000;}"
+      "refersTo": "pill",
+      "description": "Retry, Start, Stop, Copy, Install and links to System Settings.",
+      "html": "<button class=\"ds-pill\">Retry</button>",
+      "css": ".ds-pill{padding:2px 12px;border:1px solid rgba(244,245,246,.28);border-radius:999px;background:#06080B;color:#F4F5F6;font:600 12px -apple-system,sans-serif;} .ds-pill:hover{border-color:rgba(244,245,246,.6);}"
     },
     {
-      "name": "Board Panel with Departure Rows",
-      "kind": "card",
-      "refersTo": "board-panel",
-      "description": "Black panel with steel hairline holding fixed-order departure rows.",
-      "html": "<div class=\"ds-panel\"><div class=\"ds-lbl\">SENSOR</div><div class=\"ds-row\"><i class=\"ds-lamp ds-lit\" style=\"background:#FF8355\"></i><span class=\"ds-strip\"><span class=\"ds-cell\" style=\"color:#FF7073\">P</span><span class=\"ds-cell\" style=\"color:#FF7073\">M</span><span class=\"ds-cell\" style=\"color:#FF7073\">U</span><span class=\"ds-cell\" style=\"color:#FF7073\">&nbsp;</span><span class=\"ds-cell\" style=\"color:#FF7073\">T</span><span class=\"ds-cell\" style=\"color:#FF7073\">D</span><span class=\"ds-cell\" style=\"color:#FF7073\">I</span><span class=\"ds-cell\" style=\"color:#FF7073\">E</span><span class=\"ds-cell\" style=\"color:#FF7073\">6</span><span class=\"ds-cell\" style=\"color:#FF7073\">&nbsp;</span></span><span class=\"ds-strip\"><span class=\"ds-cell\" style=\"color:#FF7073\">&nbsp;</span><span class=\"ds-cell\" style=\"color:#FF7073\">9</span><span class=\"ds-cell\" style=\"color:#FF7073\">3</span></span><span class=\"ds-strip\"><span class=\"ds-cell\" style=\"color:#FF7073\">B</span><span class=\"ds-cell\" style=\"color:#FF7073\">U</span><span class=\"ds-cell\" style=\"color:#FF7073\">R</span><span class=\"ds-cell\" style=\"color:#FF7073\">N</span></span></div><div class=\"ds-row\"><i class=\"ds-lamp\"></i><span class=\"ds-strip\"><span class=\"ds-cell\" style=\"color:#A7AAAF\">P</span><span class=\"ds-cell\" style=\"color:#A7AAAF\">M</span><span class=\"ds-cell\" style=\"color:#A7AAAF\">U</span><span class=\"ds-cell\" style=\"color:#A7AAAF\">&nbsp;</span><span class=\"ds-cell\" style=\"color:#A7AAAF\">T</span><span class=\"ds-cell\" style=\"color:#A7AAAF\">D</span><span class=\"ds-cell\" style=\"color:#A7AAAF\">E</span><span class=\"ds-cell\" style=\"color:#A7AAAF\">V</span><span class=\"ds-cell\" style=\"color:#A7AAAF\">1</span><span class=\"ds-cell\" style=\"color:#A7AAAF\">&nbsp;</span></span><span class=\"ds-strip\"><span class=\"ds-cell\" style=\"color:#FFE3A3\">&nbsp;</span><span class=\"ds-cell\" style=\"color:#FFE3A3\">7</span><span class=\"ds-cell\" style=\"color:#FFE3A3\">1</span></span><span class=\"ds-strip\"><span class=\"ds-cell\" style=\"color:#FFE3A3\">W</span><span class=\"ds-cell\" style=\"color:#FFE3A3\">A</span><span class=\"ds-cell\" style=\"color:#FFE3A3\">R</span><span class=\"ds-cell\" style=\"color:#FFE3A3\">M</span></span></div><div class=\"ds-row\"><i class=\"ds-lamp\"></i><span class=\"ds-strip\"><span class=\"ds-cell\" style=\"color:#A7AAAF\">S</span><span class=\"ds-cell\" style=\"color:#A7AAAF\">Y</span><span class=\"ds-cell\" style=\"color:#A7AAAF\">S</span><span class=\"ds-cell\" style=\"color:#A7AAAF\">T</span><span class=\"ds-cell\" style=\"color:#A7AAAF\">E</span><span class=\"ds-cell\" style=\"color:#A7AAAF\">M</span><span class=\"ds-cell\" style=\"color:#A7AAAF\">&nbsp;</span><span class=\"ds-cell\" style=\"color:#A7AAAF\">&nbsp;</span><span class=\"ds-cell\" style=\"color:#A7AAAF\">&nbsp;</span><span class=\"ds-cell\" style=\"color:#A7AAAF\">&nbsp;</span></span><span class=\"ds-strip\"><span class=\"ds-cell\" style=\"color:#A7AAAF\">4</span><span class=\"ds-cell\" style=\"color:#A7AAAF\">0</span><span class=\"ds-cell\" style=\"color:#A7AAAF\">3</span></span><span class=\"ds-strip\"><span class=\"ds-cell\" style=\"color:#F2F2F2\">&nbsp;</span><span class=\"ds-cell\" style=\"color:#F2F2F2\">&nbsp;</span><span class=\"ds-cell\" style=\"color:#F2F2F2\">&nbsp;</span><span class=\"ds-cell\" style=\"color:#F2F2F2\">&nbsp;</span></span></div></div>",
-      "css": ".ds-strip{display:inline-flex;gap:1.5px;padding:1.5px;background:#0B0B0D;border-radius:2.5px;} .ds-cell{position:relative;display:inline-flex;align-items:center;justify-content:center;width:11.5px;height:19px;border-radius:1.5px;background:linear-gradient(#242529 0 50%,#1B1C1F 50% 100%);font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-weight:600;font-size:15px;line-height:1;} .ds-cell::after{content:'';position:absolute;left:0;right:0;top:50%;height:0.5px;background:rgba(11,11,13,.55);} .ds-panel{background:#0B0B0D;border:1px solid rgba(91,94,99,.45);border-radius:5px;padding:8px;display:flex;flex-direction:column;gap:3px;} .ds-row{display:flex;align-items:center;gap:6px;} .ds-lamp{width:6px;height:6px;border-radius:50%;background:#1E1F23;flex:none;} .ds-lit{box-shadow:0 .5px 3px rgba(242,90,45,.7);} .ds-lbl{font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-weight:500;font-size:11px;letter-spacing:1.6px;color:#A7AAAF;padding-left:12px;}"
-    },
-    {
-      "name": "Column Label",
+      "name": "Segmented Control",
       "kind": "custom",
-      "refersTo": "column-label",
-      "description": "Steel tracked caps naming a column or stat.",
-      "html": "<span class=\"ds-col\">PRESSURE</span>",
-      "css": ".ds-col{font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-weight:500;font-size:11px;letter-spacing:1.6px;color:#A7AAAF;}"
-    },
-    {
-      "name": "Lamp Meter",
-      "kind": "custom",
-      "refersTo": "board-panel",
-      "description": "Thirty time columns anchored to now, eight fixed equal rows, visible axis bounds, observed min/max and gaps. HEAT spans 20–110°C; CPU and RAM span 0–100% with the same linear full-palette gradient.",
-      "html": "<div class=\"ds-meter\"><i style=\"background:#FF707333\"></i><i style=\"background:#FF835529\"></i><i style=\"background:#FFB000\"></i><i style=\"background:#FFE3A3\"></i><i style=\"background:#DCE6EE\"></i><i style=\"background:#A5C1DB\"></i><i style=\"background:#FF707333\"></i><i style=\"background:#FF835529\"></i><i style=\"background:#FFB000\"></i><i style=\"background:#FFE3A3\"></i><i style=\"background:#DCE6EE\"></i><i style=\"background:#A5C1DB\"></i><i style=\"background:#FF707333\"></i><i style=\"background:#FF835529\"></i><i style=\"background:#FFB000\"></i><i style=\"background:#FFE3A3\"></i><i style=\"background:#DCE6EE\"></i><i style=\"background:#A5C1DB\"></i><i style=\"background:#FF707333\"></i><i style=\"background:#FF835529\"></i><i style=\"background:#FFB000\"></i><i style=\"background:#FFE3A3\"></i><i style=\"background:#DCE6EE\"></i><i style=\"background:#A5C1DB\"></i><i style=\"background:#FF707333\"></i><i style=\"background:#FF835529\"></i><i style=\"background:#FFB000\"></i><i style=\"background:#FFE3A3\"></i><i style=\"background:#DCE6EE\"></i><i style=\"background:#A5C1DB\"></i></div>",
-      "css": ".ds-meter{display:grid;grid-template-columns:repeat(10,10px);grid-auto-flow:column;grid-template-rows:repeat(6,5px);gap:1.5px;background:#0B0B0D;padding:8px;border-radius:5px;border:1px solid rgba(91,94,99,.45);width:max-content;} .ds-meter i{border-radius:1px;}"
+      "refersTo": "segmented-control",
+      "description": "Every option shows, and the selected one is filled.",
+      "html": "<span class=\"ds-seg\"><b>Temp</b><span>Load</span><span>Both</span></span>",
+      "css": ".ds-seg{display:inline-flex;gap:2px;padding:2px;border-radius:8px;background:#181A1D;color:rgba(244,245,246,.86);font:600 12px -apple-system,sans-serif;} .ds-seg>*{min-width:40px;box-sizing:border-box;padding:4px 10px;border-radius:6px;text-align:center;font-weight:600;} .ds-seg b{background:#F4F5F6;color:#0B0C0E;}"
     }
   ],
   "narrative": {
-    "northStar": "The Concourse Departure Board",
-    "overview": "Thermals is a rail concoursedeparture board where sensors, cores and processes are departures. Readings use matte split-flap cells inside black housings mounted on a steel frame. Barlow Condensed capitals carry measurements and labels; short mixed-case notes explain units, source limitations and recovery. All history charts use the full blue-to-red ramp to show magnitude. CPU/RAM history colors do not assert OS pressure. Other utilization readings use the blue-to-pale-sodium portion; explicit pressure labels communicate warnings.\n\nThe board is dense and ordered the way a real departures board is. Rows hold their position (sensors by natural order of their board label, cores P1.. then E1..) so the eye can return to the same slot; only the user's processes are ranked, and they slide to their new rank rather than jumping. The popover is a fixed 400pt wide and each board uses its natural height, capped by the current screen’s visible height minus 32pt. Oversized host proposals must not stretch it. Only genuine overflow scrolls, with tabs and footer kept reachable. The board is always rendered dark, regardless of system appearance; only the menu bar reading adapts to a light scheme.\n\nThis world was chosen by the owner over a liquid-crystal strip. It refuses the stock stats popover (gauges, rings, system-gray list rows) and refuses gamer RGB: no rainbow cycling, no neon, no glow beyond a lit lamp.",
+    "northStar": "Updraft",
+    "overview": "A thermal is a column of rising warm air, and the popover is one. Each board shows its reading as the physical thing it is: heat rises, current strikes, memory fills. A near-black optical field carries one luminous figure that climbs from what causes the reading to the reading itself. Type is SF, set straight on the field, with hairlines and no cards. Calm means low, violent means high, and names and numbers stay exact.\n\nThe popover is always dark and 400pt wide. Each board uses its natural height, up to the screen's visible height minus 32pt. The menu bar reading, the app icon and thermals.dev keep the split-flap look they had before this popover. The owner chose this direction on 2026-11-28 and 2026-11-29. [docs/redesign](./docs/redesign/README.md) holds the interactive prototype, the rules found while building it and where the app differs from it.",
     "keyCharacteristics": [
-      "Split-flap cells for every value; steel column labels name the data.",
-      "One shared palette with distinct temperature, utilization and OS-pressure meanings.",
-      "Fixed row order; only processes rank, and they animate to their new place.",
-      "CPU temperature reference bands use COOL, WARM, HOT and BURN; utilization uses LOW, MOD and HIGH.",
-      "Steel frame, black housings, matte flaps; no cards, no translucency, no system materials inside the board."
+      "One figure per board: a plume on HEAT, a storm on CPU, a tank on RAM. Settings has none.",
+      "The figure is the reading. Its light, speed or level follows the number, and its sources are the real causes.",
+      "Each board has its own color: the heat ramp for temperature, violet for load, blue for memory. Pressure has its own inks everywhere.",
+      "Text contrast is at least 4.5:1 against the rendered field, measured from pixels in tests.",
+      "Missing readings show a quiet rule and words, never a guess."
     ],
     "rules": [
       {
-        "name": "The One Gradient Rule",
-        "body": "Reading colors come from Board. All history charts use `heat`, with the full palette representing magnitude on their fixed axes. CPU/RAM history red means high utilization, not a pressure alarm. Other utilization readings use `usage` (the first 55% of the ramp); pressure labels retain their explicit warning semantics.",
+        "name": "The Figure Is The Reading Rule",
+        "body": "Nothing in the field is decoration. The plume rises from the process rows, every bolt starts at a core, and the surface stands at the memory in use. A stale figure stops and loses its color. A missing reading turns the figure off.",
         "section": "colors"
       },
       {
-        "name": "The Derived Is Neutral Rule",
-        "body": "An aggregate the app derives rather than measures (UNMEASURED EST) is shown in steel light with an unlit lamp and an empty STATUS. It is never banded with per-process thresholds.",
-        "section": "colors"
-      },
-      {
-        "name": "The Unscaled Is Neutral Rule",
-        "body": "A reading with no scale shared across Macs (system POWER and GPU in watts: an Air peaks near 20 W, a Max past 100 W) is inked letter white, never placed on the heat gradient, since the same watts would mean different heat on different chips.",
-        "section": "colors"
-      },
-      {
-        "name": "The Always Colored Rule",
-        "body": "Menu-bar values remain non-template colored images in both appearances. OS serious/critical pressure adds an explicit warning in every menu mode and raises temperature ink even when the temperature is unavailable. A stale selected source is withheld and marked with a question mark.",
+        "name": "The One Color Per Board Rule",
+        "body": "A color family belongs to one kind of reading. High load is brighter violet, never amber or red.",
         "section": "colors"
       },
       {
         "name": "The Pressure Is A State Rule",
-        "body": "Thermal and memory pressure are discrete OS states, not readings, so they use fixed inks, not the gradient: thermal NOMINAL steel light, FAIR letter white, SERIOUS amber, CRITICAL burn red; memory NORMAL steel light, WARN amber, CRITICAL burn red.",
+        "body": "Thermal and memory pressure come from macOS, so they use fixed inks and never a ramp. On RAM, pressure is also the boil. The level only says how full the memory is.",
         "section": "colors"
       },
       {
-        "name": "The Cell Is The Unit Rule",
-        "body": "Measurements use fixed flap cells, uppercase and right-aligned; names are left-aligned. Truncated names end in an ellipsis and expose their full text on hover and to accessibility. Numeric overflow shows hashes, never a smaller-looking prefix; fan RPM has five cells for the supported 20,000 RPM maximum.",
+        "name": "The Derived Is Neutral Rule",
+        "body": "A value the app derives, such as unmeasured CPU work, uses tertiary ink and disappears with the sample it came from.",
+        "section": "colors"
+      },
+      {
+        "name": "The Unscaled Is Neutral Rule",
+        "body": "Power and GPU watts use primary ink, because the same watts mean different heat on different chips.",
+        "section": "colors"
+      },
+      {
+        "name": "The Always Colored Rule",
+        "body": "Menu bar values stay colored in both appearances. Serious or critical pressure adds a warning in every menu bar mode and raises the color of the temperature there, even when the temperature is missing. A stale reading is withheld and marked with a question mark.",
+        "section": "colors"
+      },
+      {
+        "name": "The Legible Over Light Rule",
+        "body": "Text is at least 4.5:1 against the rendered field behind it. The field thins behind text (`calm`), small text near the field gets a soft dark shadow, and the large number stands on a tight dark edge (`glyphEdge`). Color text with `ink`, because the contrast tests measure only that text.",
         "section": "typography"
       },
       {
-        "name": "The Two Sizes Rule",
-        "body": "Flap text comes in exactly two sizes, hero and row. Hierarchy beyond that comes from position and heat color, not new sizes.",
+        "name": "The Sentence Case Rule",
+        "body": "Popover text uses sentence case. Long process and sensor names lose their middle rather than their end, so apps with the same first words stay distinct.",
         "section": "typography"
       },
       {
-        "name": "The Fixed Platform Rule",
-        "body": "Measured rows keep a fixed order: sensors by board label, cores P1.. then E1.., memory parts APP to FREE. Rows never re-sort by value; ranked rows that jump were rejected.",
+        "name": "The Fits A Laptop Rule",
+        "body": "HEAT, CPU and Settings fit within 736pt, even with 48 cores or every Settings note showing. HEAT's sections start closed. RAM fits 736pt with six apps and 836pt with ten. When content is too tall, only the middle scrolls, and the tabs, update row and footer stay put. Open sections stay open.",
         "section": "layout"
       },
       {
-        "name": "The Still Footer Rule",
-        "body": "The shell fits the selected content instead of measuring every board. Only content that exceeds the available screen height scrolls; navigation, updates and footer remain reachable. No blank filler rows or nested sensor/app scrolling. Changing boards or opening Settings resets the content scroll position and stops irrelevant process/footprint sampling.",
+        "name": "The Steady Height Rule",
+        "body": "Process lists, and RAM's app list during its first scan, keep room for every row while their first sample is taken. This keeps the popover from growing a moment after it opens.",
         "section": "layout"
       },
       {
-        "name": "The Housing Not Shadow Rule",
-        "body": "Separation is a black housing or a panel with a 1pt steel-mid hairline at 45%; never a drop shadow, blur or vibrancy material inside the board.",
-        "section": "elevation"
+        "name": "The Fixed Order Rule",
+        "body": "Sensors, cores and kinds of memory never sort by value. Processes and apps do, and their rows slide to their new places.",
+        "section": "layout"
+      },
+      {
+        "name": "The Field Behind Everything Rule",
+        "body": "The field fills the whole popover behind the content. No control covers it except the segmented controls' tracks and the active Settings button's fill.",
+        "section": "elevation & depth"
       }
     ],
     "dos": [
-      "Do use `Board.heat` for temperature and `Board.usage` for utilization, with OS pressure kept explicit.",
-      "Do set board values in flap strips at hero (38 x 58pt) or row (11.5 x 19pt) size, uppercase, numbers right-aligned.",
-      "Do keep measured rows ordered and show the complete selected board whenever it fits; scroll only for screen overflow.",
-      "Do reserve heat words for CPU temperature reference bands; use utilization words for CPU and memory.",
-      "Do honor Reduce Motion: flips swap instantly and ranked rows stop animating.",
-      "Do show placeholders (--, UNAVAILABLE, SAMPLING, COLLECTING READINGS) in steel light rather than a guessed value."
+      "Do take popover colors, type sizes and field constants from `Updraft`, and menu bar and icon colors from `Board`.",
+      "Do color popover text with `ink`, and mark text the field passes behind with `calm`.",
+      "Do keep each figure tied to its reading, its causes and that reading's age.",
+      "Do add speed up over time, and never multiply time by a speed that can change.",
+      "Do keep heat words for CPU die reference bands, and use low, mod and high for load and memory.",
+      "Do honor Reduce Motion: one still frame, with no sliding rows or stretching bars.",
+      "Do say what is missing in words, and never fill it with an old or guessed value."
     ],
     "donts": [
-      "Don't use gauges, rings or system-gray list rows; the board is flaps, lamps and lenses.",
-      "Don't use gamer RGB: no rainbow cycling, neon, or glow beyond a lit lamp.",
-      "Don't step colors per band or hand-pick a band color; the gradient is continuous within bands.",
-      "Don't sort measured rows by value or let rows jump; only processes rank, and they slide.",
-      "Don't band a derived aggregate; UNMEASURED EST stays neutral steel.",
-      "Don't let the menu bar reading fall back to a monochrome template.",
-      "Don't add drop shadows, blur or vibrancy inside the board."
+      "Don't use gauges, rings, cards, tiles or system-gray list rows.",
+      "Don't use gamer RGB: no rainbow cycling, and no color that is not a reading or its state.",
+      "Don't put a field inside a periodic `TimelineView`. It roughly doubled the cost of the open popover.",
+      "Don't draw field frames while the popover is closed, or raise the 30 frames per second cap without measuring the cost.",
+      "Don't sort measured rows by value, or let ranked rows jump.",
+      "Don't give derived values, or watts, a ramp color.",
+      "Don't let the menu bar reading become a monochrome template image."
     ]
   }
 }
