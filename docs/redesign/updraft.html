@@ -1,0 +1,1348 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thermals popover design spec: Updraft</title>
+<style>
+  :root {
+    --ground: #06080b;
+    --ink: #f4f5f6;
+    --ink-2: rgba(244, 245, 246, 0.86);
+    --ink-3: rgba(244, 245, 246, 0.64);
+    --hair: rgba(244, 245, 246, 0.12);
+    --heat: #ff7a3d;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: #16181c;
+    color: var(--ink);
+    font-family: -apple-system, "SF Pro Text", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    display: grid;
+    grid-template-columns: minmax(280px, 380px) auto;
+    gap: 56px;
+    justify-content: center;
+    align-items: start;
+    padding: 0 40px 56px;
+  }
+
+  /* study notes */
+  .notes { padding-top: 96px; }
+  .notes h1 { font-size: 44px; line-height: 1; letter-spacing: -0.03em; margin: 0 0 14px; font-weight: 650; }
+  .notes .lede { font-size: 19px; line-height: 1.35; color: var(--ink); margin: 0 0 30px; text-wrap: balance; }
+  .notes ul { list-style: none; padding: 0; margin: 0 0 36px; display: grid; gap: 14px; }
+  .notes li { font-size: 14px; line-height: 1.45; color: var(--ink-2); padding-left: 18px; position: relative; }
+  .notes li::before { content: ""; position: absolute; left: 0; top: 0.62em; width: 8px; height: 1.5px; background: var(--heat); }
+  .notes li b { color: var(--ink); font-weight: 600; }
+  .control h2 { font-size: 13px; font-weight: 600; margin: 0 0 10px; color: var(--ink); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+  .chips button {
+    font: inherit; font-size: 13px; font-weight: 500; color: var(--ink-2);
+    background: transparent; border: 1px solid var(--hair); border-radius: 999px;
+    padding: 7px 14px; cursor: pointer; transition: color .2s, border-color .2s, background .2s;
+  }
+  .chips button:hover { color: var(--ink); border-color: rgba(244,245,246,.3); }
+  .chips button[aria-pressed="true"] { color: #0b0c0e; background: var(--ink); border-color: var(--ink); }
+  .chips button:focus-visible, .tabs button:focus-visible, input[type=range]:focus-visible { outline: 2px solid var(--heat); outline-offset: 2px; }
+  .slider { display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: center; }
+  .slider output { font-variant-numeric: tabular-nums; font-size: 13px; color: var(--ink-2); min-width: 4ch; text-align: right; }
+  input[type=range] { width: 100%; accent-color: var(--heat); }
+  .fine { font-size: 12px; line-height: 1.5; color: var(--ink-3); margin-top: 26px; }
+
+  /* desktop mock */
+  .desk { width: 480px; }
+  .menubar {
+    height: 30px; display: flex; align-items: center; justify-content: flex-end; gap: 18px;
+    padding: 0 16px; font-size: 13px; color: rgba(244,245,246,.82);
+    background: rgba(255,255,255,.045); border-bottom: 1px solid rgba(255,255,255,.05);
+  }
+  .menubar .item { font-variant-numeric: tabular-nums; }
+  .menubar .reading {
+    font-weight: 600; color: var(--heat); padding: 3px 9px; border-radius: 5px;
+    background: rgba(255,255,255,.1); display: inline-flex; align-items: center; gap: 3px;
+  }
+  .menubar svg { display: block; }
+
+  .popover {
+    position: relative; width: 400px; margin: 9px 22px 0 auto;
+    background: var(--ground); border-radius: 14px;
+    box-shadow: 0 0 0 1px rgba(255,255,255,.11), 0 28px 70px rgba(0,0,0,.6), 0 4px 14px rgba(0,0,0,.35);
+  }
+  .popover::before { /* arrow */
+    content: ""; position: absolute; top: -8px; left: 50%; width: 18px; height: 18px;
+    transform: translateX(-50%) rotate(45deg); background: var(--ground);
+    box-shadow: -1px -1px 0 rgba(255,255,255,.11); border-radius: 3px 0 0 0;
+  }
+  .field { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 14px; display: block; }
+  .content { position: relative; padding: 14px 20px 14px; }
+
+  .tabs { display: flex; align-items: center; gap: 4px; margin: 0 -8px; }
+  .tabs button {
+    font: inherit; font-size: 13px; font-weight: 500; color: var(--ink-2); text-shadow: 0 1px 8px rgba(6,8,11,.9);
+    background: none; border: 0; padding: 5px 8px; border-radius: 6px; cursor: default;
+  }
+  .tabs button[aria-selected="true"] { color: var(--ink); font-weight: 600; }
+  .tabs button[aria-selected="false"] { color: var(--ink-3); }
+  .tabs .gear { margin-left: auto; color: var(--ink-2); padding: 5px 8px; display: grid; place-items: center; cursor: pointer; }
+  .tabs .gear[aria-pressed="true"] { color: var(--ink); background: rgba(244,245,246,.12); }
+
+  .hero { text-align: center; padding: 6px 0 0; }
+  .temp {
+    font-family: "SF Pro Display", -apple-system, system-ui, sans-serif;
+    font-size: 138px; line-height: 0.92; font-weight: 600; letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums; color: var(--ink);
+    display: inline-flex; align-items: flex-start; margin-left: 0.2em;
+    text-shadow: 0 2px 30px rgba(6,8,11,.55);
+  }
+  .temp .deg { font-size: 0.42em; font-weight: 400; letter-spacing: 0; margin-top: 0.12em; margin-left: 0.04em; color: var(--heat); }
+  .say { margin: 0 -20px; padding: 6px 20px 18px; }
+  .source-name { font-size: 12px; font-weight: 500; color: var(--ink-2); margin: 0; }
+  .status { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; margin-top: 16px; }
+  .verdict { font-size: 13px; line-height: 1.3; font-weight: 600; margin: 0; }
+  .why { font-size: 13px; line-height: 1.3; color: var(--ink-2); margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  .history { margin: 8px 0 0; }
+  .history svg { display: block; width: 100%; height: 58px; overflow: visible; }
+  .axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--ink-2); text-shadow: 0 1px 8px rgba(6,8,11,.95); margin-top: 5px; font-variant-numeric: tabular-nums; }
+  .axis span:nth-child(2) { color: var(--ink); }
+
+  h3 { font-size: 11px; font-weight: 600; color: var(--ink-2); margin: 22px 0 6px; }
+  .rows { display: grid; }
+  .row {
+    display: grid; grid-template-columns: 124px 1fr 60px; align-items: center;
+    height: 23px; font-size: 13px;
+  }
+  .row .name { color: var(--ink-2); font-weight: 500; text-shadow: 0 1px 8px rgba(6,8,11,.9); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .val { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; text-shadow: 0 1px 8px rgba(6,8,11,.9); }
+  .row .mid { display: grid; place-items: center; height: 100%; }
+  .ember { height: 5px; border-radius: 2.5px; transition: width .9s cubic-bezier(.16,1,.3,1), background-color .9s; }
+  .sources .row { height: 25px; }
+
+  .foot {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-top: 12px; padding-top: 11px; border-top: 1px solid var(--hair);
+    font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums;
+  }
+  .foot kbd { font: inherit; color: var(--ink-2); margin-left: 6px; }
+
+  .tabs button { cursor: pointer; }
+  .tabs button:hover { color: var(--ink); }
+  .temp .unit { font-size: 0.2em; font-weight: 500; letter-spacing: 0; margin-top: 0.5em; margin-left: 0.14em; color: var(--heat); }
+  .temp.plain { margin-left: 0; }
+  .row.quiet .name, .row.quiet .val { color: var(--ink-3); }
+  .cores { display: flex; }
+  .cores .gap { flex: 0 0 12px; }
+  .core { flex: 1; display: grid; justify-items: center; gap: 5px; padding-top: 6px; }
+  .core .mid { height: 5px; display: grid; place-items: center; }
+  .cval { font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; }
+  .cname { font-size: 10px; color: var(--ink-3); line-height: 1; }
+  .bank { position: relative; height: 126px; border-top: 1px solid var(--hair); }
+  .bank::after { content: ""; position: absolute; left: 0; right: 0; top: 66px; border-top: 1px solid rgba(244,245,246,.07); }
+  .bank span { position: absolute; right: 0; font-size: 10px; line-height: 1; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .bank span:first-child { top: 4px; }
+  .bank span:last-child { top: 70px; }
+  .wire { display: grid; grid-template-columns: 26px 1fr 34px; align-items: center; height: 24px; }
+  .wire { height: 22px; }
+  .wire.firstE { margin-top: 10px; }
+  .signal .wire { height: 25px; }
+  .arc .wire { height: 29px; }
+  .signal .wireline::before, .signal .wireline::after { display: none; }
+  .wire .cname { font-size: 11px; }
+  .wire .cval { font-size: 13px; text-align: right; }
+  .wireline { position: relative; height: 1px; width: 100%; background: transparent; border-radius: 0; }
+  .wireline::before, .wireline::after { content: ""; position: absolute; top: -1px; width: 3px; height: 3px; border-radius: 50%; background: var(--ink-3); }
+  .wireline::before { left: -1px; }
+  .wireline::after { right: -1px; }
+  .die { border: 1px solid var(--hair); border-radius: 10px; padding: 9px 9px 7px; display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px 7px; }
+  .die .cellbox { display: grid; gap: 5px; min-width: 0; justify-items: stretch; padding-top: 0; }
+  .ember.cellg { display: block; height: 46px; width: auto; background: transparent; border: 1px solid rgba(244,245,246,.16); border-radius: 4px; transition: none; }
+  .ember.cellg.e { height: 30px; }
+  .cellbox .meta { display: flex; justify-content: space-between; align-items: baseline; }
+  .strata { position: relative; height: 252px; }
+  .strata .sample { position: absolute; top: 0; bottom: 0; left: 50%; width: 172px; margin-left: -86px; }
+  .lab { position: absolute; left: 0; right: 0; height: 16px; display: flex; justify-content: space-between; align-items: center; font-size: 13px; transition: bottom .9s cubic-bezier(.16,1,.3,1); }
+  .lab .name { color: var(--ink-2); font-weight: 500; }
+  .lab .val { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .lab.quiet .name, .lab.quiet .val { color: var(--ink-3); }
+  .seds { position: relative; height: 220px; }
+  .seds .terrain { position: absolute; left: -20px; top: 0; bottom: 0; width: 230px; }
+  .seds .lab { left: 224px; }
+  .lab .val { white-space: nowrap; }
+  .taxis { display: flex; justify-content: space-between; width: 210px; margin-top: 6px; font-size: 11px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .taxis span:nth-child(2) { color: var(--ink); margin: 0 auto 0 12px; }
+  .popover.terrain .history { display: none; }
+  .vessel { height: 150px; border: 1px solid var(--hair); border-radius: 10px; margin-bottom: 12px; }
+  .segbar { display: flex; gap: 2px; height: 8px; margin: 4px 0 10px; }
+  .segbar i { background: var(--ink); border-radius: 2px; min-width: 2px; transition: flex .9s cubic-bezier(.16,1,.3,1); }
+  .notes h2 { font-size: 13px; font-weight: 600; margin: 0 0 10px; color: var(--ink); }
+  .menubar .reading { color: var(--mb, var(--heat)); }
+
+  .temp { position: relative; }
+  .tempfill { position: absolute; left: 0; top: 0; color: #a9cdf5; text-shadow: none; pointer-events: none; filter: url(#refract); }
+  .fan { height: 100px; }
+  .zone { height: 150px; }
+  .cores.tight .cval { font-size: 10px; letter-spacing: -0.03em; }
+  .cores.tight .cname { font-size: 9px; letter-spacing: -0.03em; }
+  .groups { display: flex; justify-content: space-between; margin-top: 8px; font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .popover.storm .say { display: flex; justify-content: space-between; }
+  .popover.storm .axis span:nth-child(2) { margin: 0 auto 0 12px; }
+  #heroAside:empty { display: none; }
+
+  .popover.flanked .say, .popover.flanked.storm .say { display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; padding-bottom: 10px; }
+  .flank { display: grid; gap: 4px; font-size: 13px; line-height: 16px; text-align: left; }
+  .flank:empty { display: none; }
+  .flank.r { text-align: right; }
+  .flank .k { color: var(--ink-3); margin-right: 6px; }
+  .flank .cap { color: var(--ink-2); font-weight: 500; font-size: 12px; }
+  #flankL { grid-column: 1; } #heroLabel { grid-column: 2; } #flankR { grid-column: 3; }
+  #heroLabel:empty { display: none; }
+  .flank .v { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .rows.lead { margin-top: 10px; }
+  .rows.wide .row { grid-template-columns: auto 1fr auto; column-gap: 8px; }
+  .rows.wide .row.x4 { grid-template-columns: auto 1fr auto auto; }
+  .row.sub .name { padding-left: 14px; color: var(--ink-3); font-weight: 400; }
+  .row.sub .val { font-weight: 500; }
+  .row.tog { cursor: pointer; }
+  .row.tog:hover .name, .jump:hover { color: var(--ink); }
+  .row.tog:focus-visible, .jump:focus-visible, .act:focus-visible { outline: 2px solid var(--heat); outline-offset: 2px; border-radius: 4px; }
+  .chev { color: var(--ink-3); transition: transform .2s cubic-bezier(.16,1,.3,1); }
+  .row.on .chev { transform: rotate(90deg); }
+  .headrow { display: flex; justify-content: space-between; align-items: baseline; }
+  .jump { font: inherit; font-size: 11px; font-weight: 600; color: var(--ink-2); background: none; border: 0; padding: 0; margin: 22px 0 6px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+  .jump .chev { width: 5px; height: 8px; }
+  .act { font: inherit; font-size: 12px; font-weight: 600; color: var(--ink); background: transparent; border: 1px solid rgba(244,245,246,.28); border-radius: 999px; padding: 2px 12px; cursor: pointer; }
+  .act:hover { border-color: rgba(244,245,246,.6); }
+
+  .set-head { display: flex; justify-content: space-between; align-items: baseline; margin: 12px 0 12px; }
+  .set-title { font-family: "SF Pro Display", -apple-system, system-ui, sans-serif; font-size: 30px; font-weight: 300; letter-spacing: -0.02em; margin: 0; line-height: 1; }
+  .set-ver { font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .set-row { display: flex; justify-content: space-between; align-items: center; min-height: 40px; border-top: 1px solid var(--hair); }
+  .set-label { font-size: 13px; font-weight: 500; color: var(--ink); }
+  .set-label kbd { font: inherit; color: var(--ink-3); margin-left: 4px; }
+  .seg { display: inline-flex; padding: 2px; gap: 2px; border-radius: 8px; background: rgba(244,245,246,.08); }
+  .seg button { font: inherit; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; min-width: 40px; padding: 4px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--ink-2); cursor: pointer; transition: background .15s, color .15s; }
+  .seg button:hover { color: var(--ink); }
+  .seg button[aria-checked="true"] { background: var(--ink); color: #0b0c0e; }
+  .seg button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .set-note { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 12px; line-height: 1.4; color: var(--ink-3); margin: -4px 0 10px; }
+  .set-note span { max-width: 30ch; }
+  .set-note.end { border-top: 1px solid var(--hair); padding-top: 12px; margin: 0; }
+  .set-note.end span { max-width: none; }
+  .set-note .act { flex: none; }
+
+  #sections .history { margin-top: 10px; }
+  .popover.storm #sections .axis span:nth-child(2) { margin: 0; }
+
+  .temp.dim, .temp.dim .deg { color: var(--ink-3); }
+  .temp .ph { display: inline-block; width: 88px; height: 3px; border-radius: 2px; background: var(--ink-3); margin: 62px 0; vertical-align: top; }
+  .temp.none { margin-left: 0; }
+  .temp.none .deg { display: none; }
+  .notice { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 13px; line-height: 1.4; color: var(--ink-2); margin: 2px 0 8px; }
+  .notice span { max-width: 34ch; }
+  .notice .act { flex: none; }
+  .hist-empty { height: 58px; margin: 0; display: flex; justify-content: center; align-items: center; gap: 12px; font-size: 12px; line-height: 1.4; color: var(--ink-3); border-bottom: 1px solid var(--hair); }
+  .hist-empty.says { justify-content: space-between; font-size: 13px; color: var(--ink-2); }
+  .hist-empty.says span { max-width: 34ch; }
+  .hist-empty .act { flex: none; }
+  .row.rec .name::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--ink); margin-right: 8px; vertical-align: 1px; animation: rec 1.6s ease-in-out infinite; }
+  @keyframes rec { 50% { opacity: .25; } }
+  @media (prefers-reduced-motion: reduce) { .row.rec .name::before { animation: none; } }
+  .receipt { padding: 4px 0 6px 14px; }
+  .receipt pre { margin: 0 0 8px; font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 11px; line-height: 1.55; color: var(--ink-2); white-space: pre-wrap; user-select: text; }
+  .rc-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 11px; color: var(--ink-3); }
+  .update + .foot { margin-top: 8px; }
+  .update { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; font-size: 13px; font-weight: 500; color: var(--ink); }
+
+  /* variants */
+  .popover.light .temp { font-weight: 200; letter-spacing: -0.035em; text-shadow: 0 0 22px rgba(6,8,11,.85), 0 2px 34px rgba(6,8,11,.6); }
+  .popover.light .temp .deg { font-weight: 300; }
+  .popover.offset .hero { text-align: left; }
+  .popover.offset .temp { margin-left: -0.03em; }
+  .popover.offset .history, .popover.offset h3 { margin-left: 150px; }
+  .popover.offset .row { grid-template-columns: 150px 1fr 52px; }
+  .popover.offset .row .mid { order: -1; }
+  .notes { padding-top: 56px; }
+  .notes ul { margin-bottom: 26px; }
+  .chips { margin-bottom: 16px; }
+
+  @media (max-width: 920px) {
+    body { grid-template-columns: 1fr; gap: 28px; padding: 0 0 40px; justify-items: center; }
+    .notes { padding: 36px 24px 0; max-width: 480px; order: 2; }
+    .desk { width: min(480px, 100vw); order: 1; }
+    .popover { margin-right: auto; margin-left: auto; transform-origin: top center; }
+  }
+  @media (max-width: 420px) {
+    .popover { transform: scale(calc((100vw - 16px) / 400px)); }
+    .desk { height: calc(820px * (100vw - 16px) / 400px); }
+  }
+</style>
+</head>
+<body>
+<!--
+THESIS: Each board shows its reading as the physical thing it is: heat rises, current strikes, memory fills. Refuses the stats popover of gauges, rings and gray rows, and the big-number-plus-tiles template.
+OWN-WORLD: A near-black optical field with one luminous figure per board: warm threads in the heat ramp, violet lightning, blue water. SF type set straight on the field, hairline ink, no cards.
+STORY: The figure climbs from what causes the reading to the reading itself; calm means low, violent means high; names and numbers stay exact.
+FIRST VIEWPORT: A centered 138px reading with its supporting readings either side, at the top of a figure that rises from the board's sources.
+FORM: Authored with the owner over prototype rounds on 2026-11-28 and 2026-11-29, outside the roll, after seed 8954ccf2 was rejected.
+FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, and DESIGN.md
+-->
+<aside class="notes">
+  <h1>Updraft</h1>
+  <p class="lede">A thermal is a column of rising warm air. This popover is one.</p>
+  <ul>
+    <li><b>The field is the reading.</b> Its speed, turbulence and color follow CPU die temperature. A cool Mac is nearly still.</li>
+    <li><b>Every plume has a cause.</b> Each rises from a running process, as wide as that process's CPU share.</li>
+    <li><b>Heat climbs to the menu bar.</b> The column cools as it rises and ends at the number you glance at.</li>
+    <li><b>Numbers stay exact.</b> Names on the left, values on the right, the column between them.</li>
+    <li><b>Each board has its own physics.</b> Heat rises. CPU strikes. Memory fills: the popover is the installed memory, and the waterline is how much of it is in use.</li>
+  </ul>
+  <div class="control">
+    <h2>Heat: what the temperature source is doing</h2>
+    <div class="chips">
+      <button type="button" data-cond="live">Live</button>
+      <button type="button" data-cond="loading">First reading</button>
+      <button type="button" data-cond="none">No sensor</button>
+      <button type="button" data-cond="failed">Failed</button>
+      <button type="button" data-cond="stale">Stale</button>
+      <button type="button" id="updateChip">Update ready</button>
+    </div>
+    <h2>Settings, and what the system has said</h2>
+    <div class="chips">
+      <button type="button" data-grant="allowed">Allowed</button>
+      <button type="button" data-grant="ask">Needs permission</button>
+      <button type="button" data-grant="denied">Denied</button>
+      <button type="button" data-grant="pending">Login pending</button>
+    </div>
+    <h2>Memory pressure</h2>
+    <div class="chips">
+      <button type="button" data-pressure="normal">Normal</button>
+      <button type="button" data-pressure="warn">Warn</button>
+      <button type="button" data-pressure="critical">Critical</button>
+    </div>
+    <h2>Sample chip</h2>
+    <div class="chips">
+      <button type="button" data-cores="8">8 cores</button>
+      <button type="button" data-cores="12">12 cores</button>
+      <button type="button" data-cores="18">18 cores</button>
+      <button type="button" data-cores="28">28 cores</button>
+    </div>
+    <h2>Sample state</h2>
+    <div class="chips" id="chips">
+      <button type="button" data-state="idle">Idle</button>
+      <button type="button" data-state="working">Working</button>
+      <button type="button" data-state="building">Building</button>
+      <button type="button" data-state="burning">Burning</button>
+    </div>
+    <label class="slider">
+      <input type="range" id="scrub" min="30" max="104" step="1" aria-label="Sample CPU die temperature">
+      <output id="scrubOut" for="scrub"></output>
+    </label>
+    <p class="fine">Sample readings, not your Mac. Click the tabs and the gear in the popover. Fahrenheit is in Settings; Start and Stop a work session on Heat. The slider moves temperature only. With Reduce Motion the field holds a still frame.</p>
+  </div>
+</aside>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="refract" x="-10%" y="-10%" width="120%" height="120%">
+    <feTurbulence id="refractNoise" type="fractalNoise" baseFrequency="0.008 0.05" numOctaves="1" seed="3" result="n"/>
+    <feDisplacementMap id="refractMap" in="SourceGraphic" in2="n" scale="8" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+</svg>
+<main class="desk">
+  <div class="menubar" aria-hidden="true">
+    <span class="item">
+      <svg width="18" height="12" viewBox="0 0 18 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1 4.2c4.6-4 11.4-4 16 0M3.8 7c3-2.6 7.4-2.6 10.400 0"/><circle cx="9" cy="10" r="1.1" fill="currentColor" stroke="none"/></svg>
+    </span>
+    <span class="item reading"><span id="mbTemp">93°</span><svg id="mbArrow" width="9" height="10" viewBox="0 0 9 10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.500 9V1.200M1.200 4.300l3.300-3.300 3.300 3.300"/></svg></span>
+    <span class="item">Sat 10:22</span>
+  </div>
+
+  <section class="popover" id="popover" aria-label="Thermals, sample readings">
+    <canvas class="field" id="field" aria-hidden="true"></canvas>
+    <div class="content">
+      <div class="tabs" role="tablist" aria-label="Boards">
+        <button role="tab" data-board="heat" aria-selected="true">Heat</button>
+        <button role="tab" data-board="cpu" aria-selected="false">CPU</button>
+        <button role="tab" data-board="memory" aria-selected="false">Memory</button>
+        <button type="button" class="gear" id="gear" aria-label="Settings" aria-pressed="false">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><circle cx="8" cy="8" r="2.300"/><path d="M8 1.300v2M8 12.700v2M1.300 8h2M12.700 8h2M3.260 3.260l1.420 1.420M11.320 11.320l1.420 1.420M3.260 12.740l1.420-1.420M11.320 4.680l1.420-1.420"/></svg>
+        </button>
+      </div>
+
+      <div class="hero">
+        <div class="temp" aria-live="off"><span id="temp">93</span><span class="tempfill" id="tempFill" aria-hidden="true"></span><span class="deg" id="unit">°</span></div>
+        <div class="say">
+          <div class="flank" id="flankL"></div><p class="source-name" id="heroLabel">CPU die</p><p class="source-name" id="heroAside"></p><div class="flank r" id="flankR"></div>
+        </div>
+      </div>
+
+      <div class="notice" id="notice" hidden></div>
+      <div class="history" role="img" id="historyBox" aria-label="CPU die temperature, last 3 minutes">
+        <svg viewBox="0 0 360 58" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="rampStroke" gradientUnits="userSpaceOnUse" x1="0" y1="58" x2="0" y2="0"></linearGradient>
+            <linearGradient id="rampFill" gradientUnits="userSpaceOnUse" x1="0" y1="58" x2="0" y2="0"></linearGradient>
+            <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+            <mask id="fadeMask" maskUnits="userSpaceOnUse" x="0" y="0" width="360" height="58"><rect width="360" height="58" fill="url(#fade)"/></mask>
+          </defs>
+          <path id="histArea" fill="url(#rampFill)" opacity=".2" mask="url(#fadeMask)"/>
+          <path id="histKey" fill="none" stroke="#06080b" stroke-opacity=".85" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+          <path id="histLine" fill="none" stroke="url(#rampStroke)" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+          <circle id="histNow" r="3" fill="var(--ink)"/>
+        </svg>
+        <p class="hist-empty" id="histEmpty" hidden></p>
+        <div class="axis"><span>3 min ago</span><span id="histRange"></span><span>Now</span></div>
+      </div>
+
+      <div id="sections"></div>
+      <div id="settings" hidden></div>
+
+      <div class="status"><p class="verdict" id="verdict"></p><p class="why" id="why"></p></div>
+      <div class="update" id="update" hidden><span>Thermals 0.6.0 is ready</span><button type="button" class="act">Install</button></div>
+
+      <div class="foot"><span id="footLeft">Updated 10:22</span><span>Quit<kbd>⌘Q</kbd></span></div>
+    </div>
+  </section>
+</main>
+
+<script>
+// ---------- sample model ----------
+const INSTALLED = 36;
+const STATES = {
+  idle:     { T: 38, trend: 0, pressure: 'nominal', watts: 7,  hist: [37, 0.6], gpu: 1, fans: [0, 0], source: 'On battery', peak: [61, '09:14', 'Xcode'], heat: ['Last heat', '09:11 · 4 min · peak ', 91],
+              procs: [['WindowServer', 9], ['Safari', 6], ['Mail', 3], ['Music', 2], ['Finder', 1]],
+              cores: [9, 7, 5, 4, 3, 2, 12, 10, 8, 7, 6, 5],
+              mem: { used: 14.2, pressure: 'normal', parts: [9.6, 3.6, 1.0, 8.4, 13.4], scale: 0.45, swap: 0 } },
+  working:  { T: 58, trend: 0, pressure: 'nominal', watts: 16, hist: [53, 2.2], gpu: 3, fans: [1480, 1520], source: 'Plugged in · 96 W', peak: [74, '09:48', 'Chrome'], heat: ['Last heat', '09:11 · 4 min · peak ', 91],
+              procs: [['Google Chrome', 64], ['Xcode', 48], ['Slack', 21], ['Music', 9], ['WindowServer', 8]],
+              cores: [52, 44, 38, 30, 24, 18, 36, 30, 26, 22, 18, 14],
+              mem: { used: 19.6, pressure: 'normal', parts: [13.4, 3.9, 2.3, 9.8, 6.6], scale: 0.7, swap: 0.2 } },
+  building: { T: 84, trend: 1, pressure: 'fair',    watts: 38, hist: [58, 1.6], gpu: 9, fans: [3900, 4100], source: 'Charging · 96 W', peak: [91, '10:05', 'Xcode'], heat: ['Heat now', 'since 10:19 · peak ', 84],
+              procs: [['Xcode', 262], ['swift-frontend', 214], ['Google Chrome', 71], ['Music', 12], ['Slack', 9]],
+              cores: [96, 94, 91, 90, 88, 86, 84, 82, 80, 78, 74, 70],
+              mem: { used: 26.8, pressure: 'normal', parts: [17.9, 4.3, 4.6, 6.4, 2.8], scale: 0.9, swap: 1.1 } },
+  burning:  { T: 97, trend: 1, pressure: 'serious', watts: 52, hist: [66, 1.4], gpu: 12, fans: [5600, 5800], source: 'Charging · 96 W', peak: [99, '10:19', 'Xcode'], heat: ['Heat now', 'since 10:16 · peak ', 99],
+              procs: [['Xcode', 298], ['swift-frontend', 230], ['Google Chrome', 86], ['Music', 43], ['Slack', 19]],
+              cores: [100, 100, 99, 98, 97, 96, 99, 98, 97, 95, 94, 92],
+              mem: { used: 31.4, pressure: 'warn',   parts: [19.8, 4.6, 7.0, 3.1, 1.5], scale: 1, swap: 3.4 } },
+};
+// sample chips: [performance, efficiency]
+const LAYOUTS = { 8: [4, 4], 12: [6, 6], 18: [12, 6], 28: [20, 8] };
+let NP = 6, NE = 6;
+for (const S of Object.values(STATES)) { S.cores12 = S.cores; S.procs12 = S.procs; }
+function resample(src, n) {
+  return Array.from({ length: n }, (_, i) => {
+    const t = n === 1 ? 0 : i / (n - 1) * (src.length - 1), a = Math.floor(t), b = Math.min(src.length - 1, a + 1);
+    return Math.round(src[a] + (src[b] - src[a]) * (t - a));
+  });
+}
+function applyCores(n) {
+  [NP, NE] = LAYOUTS[n];
+  for (const S of Object.values(STATES)) {
+    S.cores = [...resample(S.cores12.slice(0, 6), NP), ...resample(S.cores12.slice(6), NE)];
+    S.procs = S.procs12.map(([name, pct]) => [name, Math.round(pct * n / 12)]);
+    const sum = S.cores.reduce((a, b) => a + b, 0);
+    S.load = Math.round(sum / S.cores.length);
+    // the remainder is derived, never measured: one core is 100%
+    S.other = Math.max(0, sum - S.procs.reduce((a, [, pct]) => a + pct, 0));
+  }
+}
+applyCores(12);
+const SENSORS = [
+  ['Battery',   T => 30 + (T - 30) * 0.42],
+  ['CPU die 2', T => T - 13 * k(T)],
+  ['CPU die 3', T => T - 4 * k(T)],
+  ['CPU die 5', T => T - 18 * k(T)],
+  ['CPU die 6', T => T],
+  ['CPU die 9', T => T - 9 * k(T)],
+  ['PMU',       T => T - 22 * k(T)],
+  ['SoC',       T => T - 27 * k(T)],
+  ['SSD',       T => 33 + (T - 33) * 0.5],
+];
+// the last three minutes of each kind of memory, as cumulative tops of the installed total
+function memHist(S) {
+  if (S.memHist) return S.memHist;
+  const [app, wired, comp, cached] = S.mem.parts, g = S.trend;
+  const a = series(app - (g ? 1.5 : 0.2), app, 0.1, S.T + 80, 0, INSTALLED);
+  const w = series(wired - 0.1, wired, 0.03, S.T + 90, 0, INSTALLED);
+  const c = series(Math.max(0.2, comp - (g ? 0.9 : 0.1)), comp, 0.06, S.T + 100, 0, INSTALLED);
+  const k = series(cached + (g ? 1.6 : 0.2), cached, 0.1, S.T + 110, 0, INSTALLED);
+  S.memHist = a.map((_, i) => { const x = a[i], y = x + w[i], z = y + c[i]; return [x, y, z, Math.min(INSTALLED, z + k[i])].map(v => v / INSTALLED); });
+  S.memHistFlat = new Float32Array(S.memHist.flat());
+  return S.memHist;
+}
+let pressureOverride = null;
+function memPressure(S) { return pressureOverride ?? S.mem.pressure; }
+const MEM_PARTS = ['App', 'Wired', 'Compressed', 'Cached', 'Free'];
+const MEM_APPS = [['Xcode', 6.8], ['Google Chrome', 5.9], ['Simulator', 3.2], ['Slack', 1.9], ['Figma', 1.7],
+                  ['Docker', 1.6], ['Music', 0.9], ['Mail', 0.7], ['Safari', 0.6], ['Finder', 0.4]];
+function k(T) { return Math.min(1, Math.max(0.15, (T - 30) / 60)); }
+
+// heat ramp, same six positions as the shader
+const STOPS = [[0, [111,156,200]], [1/3, [220,230,238]], [0.55, [255,227,163]], [2/3, [255,176,0]], [0.85, [255,112,48]], [1, [255,64,56]]];
+const norm = T => Math.min(1, Math.max(0, (T - 20) / 90));
+// utilization never reaches the warning half of the ramp
+const usage = f => 0.55 * Math.min(1, Math.max(0, f));
+function ramp(t) {
+  t = Math.min(1, Math.max(0, t));
+  for (let i = 1; i < STOPS.length; i++) {
+    if (t <= STOPS[i][0]) {
+      const [a, ca] = STOPS[i - 1], [b, cb] = STOPS[i], f = (t - a) / (b - a);
+      return ca.map((c, j) => Math.round(c + (cb[j] - c) * f));
+    }
+  }
+  return STOPS[STOPS.length - 1][1];
+}
+const WATER = [[0, [120, 170, 235]], [1, [205, 228, 255]]];
+const VOLT = [[0, [150, 140, 255]], [0.5, [200, 190, 255]], [1, [245, 242, 255]]];
+function volt(f) {
+  f = Math.min(1, Math.max(0, f));
+  const [lo, hi, t] = f < 0.5 ? [VOLT[0][1], VOLT[1][1], f / 0.5] : [VOLT[1][1], VOLT[2][1], (f - 0.5) / 0.5];
+  return lo.map((c, j) => Math.round(c + (hi[j] - c) * t));
+}
+const css = c => `rgb(${c[0]},${c[1]},${c[2]})`;
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+// ---------- DOM ----------
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let stateKey = params.get('state') in STATES ? params.get('state') : 'burning';
+let T = STATES[stateKey].T, targetT = T;
+if (params.has('T')) { T = targetT = +params.get('T'); }
+
+function seeded(i) { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+function series(first, now, wob, seed, lo = -1e9, hi = 1e9) {
+  const n = 30, out = [];
+  for (let i = 0; i < n; i++) {
+    const f = i / (n - 1), e = f * f * (3 - 2 * f);
+    out.push(i === n - 1 ? now : Math.min(hi, Math.max(lo, first + (now - first) * e + (seeded(i + seed) - 0.5) * 2 * wob)));
+  }
+  return out;
+}
+
+const open = { sensors: false, episodes: false, receipt: false };
+// what the temperature source is doing, the unit, and the work session
+let cond = 'live', session = 'done', updateReady = false;
+const noTemp = () => boardKey === 'heat' && (cond === 'loading' || cond === 'none' || cond === 'failed');
+const fahr = () => SETTINGS[1].value === 1;
+const tv = c => Math.round(fahr() ? c * 9 / 5 + 32 : c);
+const deg = c => tv(c) + '°';
+const PRESSURE_INK = { nominal: '', fair: 'var(--ink)', serious: '#FFB000', critical: '#FF7073' };
+const CHEV = '<svg class="chev" width="7" height="11" viewBox="0 0 7 11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 1.5l4 4-4 4"/></svg>';
+const BOARDS = {
+  heat: {
+    label: 'CPU die', unit: '°', unitClass: 'deg', axis: [20, 110], span: 22,
+    value: () => noTemp() ? '--' : tv(T),
+    level: () => norm(T),
+    vigor: () => smooth(0.12, 0.88, norm(T)),
+    series: S => series(S.trend ? S.hist[0] : T + (S.hist[0] - S.T), T, S.hist[1], S.T),
+    range: (lo, hi) => `${tv(lo)} to ${deg(hi)}`,
+    caption: S => ({ loading: 'Reading the sensors', none: 'CPU die unavailable', failed: 'CPU die unavailable', stale: 'CPU die, read 42 s ago' })[cond]
+      ?? `CPU die, ${S.trend ? 'rising' : 'steady'}`,
+    // a reading that is missing says so, in words, where the reading would be
+    notice: () => ({ none: ['This Mac does not report a CPU die temperature. Load and pressure are still live.'],
+                     failed: ['The temperature reading failed.', 'Retry'] })[cond] ?? null,
+    empty: () => ({ loading: 'Collecting readings', none: 'No temperature history', failed: 'No recent readings' })[cond] ?? null,
+    // the four readings that explain the heat stand either side of the column
+    flank: S => cond === 'loading' ? [[['Power', '--'], ['GPU', '--']], [['Load', '--'], ['Pressure', '--']]]
+      : [[['Power', `${S.watts} W`], ['GPU', `${S.gpu} W`]],
+         [['Load', `${S.load}%`], ['Pressure', S.pressure[0].toUpperCase() + S.pressure.slice(1), PRESSURE_INK[S.pressure]]]],
+    sections: S => {
+      const peak = Math.max(S.peak[0], Math.round(T)), wait = cond === 'loading';
+      return [
+        { wide: true, lead: true, rows: [
+            { name: 'Fans', val: wait ? '--' : S.fans.every(f => !f) ? 'Off' : S.fans.map(f => f.toLocaleString('en-US')).join(' · ') + ' rpm' },
+            { name: 'Power source', val: wait ? '--' : S.source },
+            { name: 'Peak today', val: wait || cond === 'none' ? '--' : `${deg(peak)} · ${S.peak[1]} · ${S.peak[2]}` }] },
+        { title: 'Running now', jump: 'cpu', rows: wait ? [{ name: 'Sampling', val: '', quiet: true }]
+          : S.procs.map(([name, p]) => ({ name, val: p + '%', color: ramp(0.08 + usage(p / 300) * 0.85),
+            ember: Math.min(1, p / 300), still: noTemp(), emberColor: noTemp() ? [91, 94, 99] : ramp(norm(T) * (0.55 + 0.45 * Math.min(1, p / 150))) })) },
+        { wide: true, lead: true, rows: [
+            { name: 'All sensors', val: noTemp() ? '--' : String(SENSORS.length), toggle: 'sensors' },
+            ...(open.sensors && !noTemp() ? SENSORS.map(([name, f]) => { const v = Math.max(27, f(T)); return { name, val: deg(v), color: ramp(norm(v)), sub: true }; }) : []),
+            { name: S.heat[0], val: S.heat[1] + deg(S.heat[2]), toggle: 'episodes' },
+            ...(open.episodes ? [{ name: '09:11', val: `4 min · peak ${deg(91)} · fair pressure`, sub: true }, { name: 'Yesterday 16:40', val: `11 min · peak ${deg(96)} · serious pressure`, sub: true }] : []),
+            session === 'recording' ? { name: 'Recording', val: '12:04', action: 'Stop', act: 'session', rec: true } : { name: 'Work session', action: 'Start', act: 'session' },
+            ...(session === 'done' ? [{ name: 'Last session', val: `18 min · peak ${deg(99)}`, toggle: 'receipt' }] : []),
+            ...(session === 'done' && open.receipt ? [{ receipt: `Thermals session\n10:04 to 10:22, 18 min observed\nCPU die ${deg(58)} to ${deg(97)}, peak ${deg(99)}\nThermal pressure reached serious\nWhole-system energy 4.1 Wh, 96% measured` }] : [])] },
+      ];
+    },
+    status: () => null,
+  },
+  cpu: {
+    label: 'CPU load', aside: S => `${S.cores.length} cores`, unit: '%', unitClass: 'unit', axis: [0, 100 / 0.55], span: 30,
+    value: S => S.load,
+    level: S => usage(S.load / 100),
+    vigor: S => 0.06 + 0.86 * S.load / 100,
+    series: S => series(S.trend ? Math.max(6, S.load - 36) : S.load - 2, S.load, S.trend ? 3 : 2.4, S.T + 40, 0, 100),
+    range: (lo, hi) => `${Math.round(lo)} to ${Math.round(hi)}%`,
+    sections: S => {
+      const c = concept.cpu, bars = c === 'fuel';
+      const out = [
+        { title: 'Running now', rows: [...S.procs.map(([name, p]) => ({ name, val: p + '%', color: volt(p / (S.cores.length * 25)),
+            ...(bars ? { ember: Math.min(1, p / 300), emberColor: volt(p / (S.cores.length * 25)), still: true } : {}) })),
+            { name: 'Unmeasured, est.', val: S.other + '%', quiet: true }] },
+        { title: 'Cores', cores: S.cores, style: { storm: 'storm', ladder: 'ladder', burners: 'bank', current: 'wires', arc: 'wires arc', electrons: 'wires', plasma: 'wires', signal: 'wires signal', die: 'die', fuel: 'still', column: 'emit' }[c] },
+      ];
+      return c === 'storm' ? out.reverse() : out;
+    },
+    caption: () => '',
+    flank: S => [['CPU load', ['CPU die', deg(T), css(ramp(norm(T)))]],
+                 [`${S.cores.length} cores`, ['Pressure', S.pressure[0].toUpperCase() + S.pressure.slice(1), PRESSURE_INK[S.pressure]]]],
+    status: () => null,
+  },
+  memory: {
+    label: 'Memory used', aside: () => `of ${INSTALLED} GB`, unit: 'GB', unitClass: 'unit', axis: [0, INSTALLED / 0.55], span: 5,
+    value: S => S.mem.used.toFixed(1),
+    level: S => usage(S.mem.used / INSTALLED),
+    // memory is held, not moving: only OS pressure stirs it
+    vigor: S => ({ normal: 0.08, warn: 0.5, critical: 0.9 })[memPressure(S)],
+    series: S => memHist(S).map(r => r[2] * INSTALLED),
+    range: (lo, hi) => `${lo.toFixed(1)} to ${hi.toFixed(1)} GB`,
+    sections: S => {
+      const c = concept.memory;
+      const parts = title => ({ title, rows: MEM_PARTS.map((name, i) => ({ name, val: S.mem.parts[i].toFixed(1) + ' GB', quiet: i > 2 })) });
+      const apps = { title: 'Apps', rows: MEM_APPS.map(([name, gb]) => { const v = gb * S.mem.scale; return { name, val: v.toFixed(1) + ' GB',
+          color: ramp(c === 'water' ? 0.05 + 0.27 * Math.min(1, v / 8) : 0.08 + usage(v / 8) * 0.85), ember: Math.min(1, v / 8), still: c !== 'column',
+          emberColor: ramp(c === 'water' ? 0.05 + 0.27 * Math.min(1, v / 8) : usage(S.mem.used / INSTALLED) * (0.5 + 0.5 * Math.min(1, v / 4))) }; }) };
+      if (c === 'strata') return [{ title: 'Memory', terrain: S.mem.parts }, apps];
+      if (c === 'core') return [{ title: 'Memory', strata: S.mem.parts }, apps];
+      if (FIGURES.includes(c)) return [{ zone: S.mem.parts }, parts('Memory'), apps];
+      if (c === 'vessel') return [{ title: 'Memory', vessel: true }, parts(null), apps];
+      if (c === 'plain') return [{ title: 'Memory', segbar: S.mem.parts }, parts(null), apps];
+      return [parts('Memory'), apps];
+    },
+    caption: () => '',
+    flank: S => { const mp = memPressure(S); return [
+      ['Memory used', `${Math.round(S.mem.used / INSTALLED * 100)}% of ${INSTALLED} GB`],
+      [['Swap', S.mem.swap ? `${S.mem.swap.toFixed(1)} GB` : 'None'], ['Pressure', mp[0].toUpperCase() + mp.slice(1), { normal: '', warn: '#FFB000', critical: '#FF7073' }[mp]]]]; },
+    status: () => null,
+  },
+};
+let boardKey = params.get('board') in BOARDS ? params.get('board') : 'heat';
+let inSettings = params.has('settings');
+const cpuOrder = 'cores';
+// what the system has said about notifications and the login item
+let grant = ['allowed', 'ask', 'denied', 'pending'].includes(params.get('settings')) ? params.get('settings') : 'allowed';
+const SETTINGS = [
+  { label: 'Menu bar', options: ['Temp', 'Load', 'Both'], value: 0 },
+  { label: 'Temperature', options: ['°C', '°F'], value: 0 },
+  { label: 'Shortcut', keys: '⌃⌥', options: ['Off', 'T', 'H'], value: 1,
+    note: v => v ? [`Control Option ${['', 'T', 'H'][v]} opens Thermals from anywhere.`] : null },
+  { label: 'Update every', options: ['3 s', '6 s', '10 s'], value: 1 },
+  { label: 'Heat alerts', options: ['On', 'Off'], value: 0,
+    note: v => v ? null : grant === 'ask' ? ['Thermals needs permission to notify you.', 'Allow']
+      : grant === 'denied' ? ['Notifications are turned off for Thermals.', 'Open Settings']
+      : ['Names the busiest process when the Mac runs hot. Focus can still silence it.'] },
+  { label: 'Launch at login', options: ['On', 'Off'], value: 0,
+    note: v => !v && grant === 'pending' ? ['Waiting for approval in Login Items.', 'Open Login Items'] : null },
+];
+function renderSettings() {
+  const el = $('settings');
+  el.hidden = !inSettings;
+  for (const sel of ['.hero', '.history', '#sections']) document.querySelector(sel).style.display = inSettings ? 'none' : '';
+  $('gear').setAttribute('aria-pressed', inSettings);
+  if (inSettings) $('footLeft').textContent = '⌘, Settings';
+  lastShown = null;
+  document.querySelectorAll('[data-grant]').forEach(b => b.setAttribute('aria-pressed', inSettings && b.dataset.grant === grant));
+  if (!inSettings) return;
+  el.innerHTML = `<div class="set-head"><h2 class="set-title">Settings</h2><span class="set-ver">Thermals 0.5.1 (12)</span></div>` + SETTINGS.map((o, i) => {
+    const note = o.note ? o.note(o.value) : null;
+    return `<div class="set-row"><span class="set-label">${o.label}${o.keys ? ` <kbd>${o.keys}</kbd>` : ''}</span>
+      <span class="seg" role="radiogroup" aria-label="${o.label}">${o.options.map((t, k) =>
+        `<button type="button" role="radio" aria-checked="${k === o.value}" data-set="${i}" data-opt="${k}">${t}</button>`).join('')}</span></div>` +
+      (note ? `<div class="set-note"><span>${note[0]}</span>${note[1] ? `<button type="button" class="act">${note[1]}</button>` : ''}</div>` : '');
+  }).join('') + '<p class="set-note end"><span>Heat words follow the CPU die reference bands: cool, warm, hot and burn.</span></p>';
+}
+const concept = {
+  cpu: 'storm',
+  memory: 'water',
+};
+const FAN_H = 100, FIGURES = ['cord', 'spire', 'tube'];
+const TERR_H = 220;
+const SCENES = { column: 0, burners: 1, current: 2, core: 3, strata: 13, water: 14, cord: 15, spire: 16, tube: 17, vessel: 4, fuel: 5, plain: 5, signal: 6, die: 7, arc: 8, electrons: 9, plasma: 10, storm: 11, ladder: 12 };
+const CELL_H = 46;
+const scene = () => inSettings ? 5 : boardKey === 'heat' ? 0 : SCENES[concept[boardKey]];
+const BANK_H = 132, STRATA_H = 252;
+const layersTarget = new Float32Array([0.2, 0.4, 0.6, 0.8, 1]);
+
+const FIELDS = ['relief', 'contour', 'threads'];
+const variant = {
+  layout: 'centered', field: 'threads', numeral: 'light',
+};
+function applyVariant() {
+  const pop = $('popover');
+  pop.classList.toggle('offset', variant.layout === 'offset');
+  pop.classList.toggle('light', variant.numeral === 'light');
+  document.querySelectorAll('[data-variant]').forEach(b => b.setAttribute('aria-pressed', variant[b.dataset.variant] === b.dataset.value));
+  lastShown = null;
+}
+
+const sectionsEl = $('sections');
+function build() {
+  const B = BOARDS[boardKey];
+  sectionsEl.before($('historyBox'));
+  const names = [...Array.from({ length: NP }, (_, i) => 'P' + (i + 1)), ...Array.from({ length: NE }, (_, i) => 'E' + (i + 1))];
+  // past 18 cores there is no room for a number under each one; the groups carry the reading
+  const dense = NP + NE > 18, tight = NP + NE > 14;
+  sectionsEl.innerHTML = B.sections(STATES[stateKey]).map(sec => {
+    const head = !sec.title ? '' : sec.jump ? `<div class="headrow"><h3>${sec.title}</h3><button type="button" class="jump" data-jump="${sec.jump}">${sec.jump.toUpperCase()}${CHEV}</button></div>` : `<h3>${sec.title}</h3>`;
+    if (sec.cores && sec.style === 'die') return head + `<div class="box die">${sec.cores.map((_, i) =>
+      `<div class="cellbox core"><span class="ember cellg ${i < NP ? 'p' : 'e'}"></span><span class="meta"><span class="cname">${names[i]}</span><span class="cval"></span></span></div>`).join('')}</div>`;
+    if (sec.cores && sec.style.startsWith('wires')) return head + `<div class="box ${sec.style}">${sec.cores.map((_, i) =>
+      `<div class="wire${i === NP ? ' firstE' : ''}"><span class="cname">${names[i]}</span><span class="ember wireline"></span><span class="cval"></span></div>`).join('')}</div>`;
+    if (sec.cores) return head + (sec.style === 'bank' || sec.style === 'ladder' ? '<div class="bank"><span>100%</span><span>50%</span></div>' : sec.style === 'storm' ? '<div class="fan"></div>' : '') +
+      `<div class="box cores${tight ? ' tight' : ''}">${sec.cores.map((_, i) => (i === NP ? '<span class="gap"></span>' : '') +
+        `<div class="core"><span class="mid"><span class="ember"></span></span>${dense ? '' : `<span class="cval"></span><span class="cname">${names[i]}</span>`}</div>`).join('')}</div>` +
+      (dense ? '<div class="groups"><span></span><span></span></div>' : '');
+    if (sec.zone) return '<div class="box zone geom"></div>';
+    if (sec.terrain) return head + `<div class="box seds"><div class="terrain geom"></div>${MEM_PARTS.map(n =>
+      `<div class="lab"><span class="name">${n}</span><span class="val"></span></div>`).join('')}</div><div class="taxis"><span>3 min ago</span><span></span><span>Now</span></div>`;
+    if (sec.strata) return head + `<div class="box strata"><div class="sample geom"></div>${MEM_PARTS.map(n =>
+      `<div class="lab"><span class="name">${n}</span><span class="val"></span></div>`).join('')}</div>`;
+    if (sec.vessel) return head + '<div class="box vessel geom"></div>';
+    if (sec.segbar) return head + `<div class="box segbar">${MEM_PARTS.map(() => '<i></i>').join('')}</div>`;
+    return head + `<div class="box rows${sec.rows[0].ember != null ? ' sources' : ''}${sec.wide ? ' wide' : ''}${sec.lead ? ' lead' : ''}">${sec.rows.map(d => d.receipt ? `<div class="receipt"><pre>${d.receipt}</pre><div class="rc-foot"><span>Whole-system figures only. No process names.</span><button type="button" class="act" data-copy>Copy</button></div></div>` :
+      `<div class="row${d.rec ? ' rec' : ''}${d.sub ? ' sub' : ''}${d.toggle || d.action ? ' x4' : ''}${d.toggle ? ` tog${open[d.toggle] ? ' on' : ''}" data-toggle="${d.toggle}" role="button" tabindex="0" aria-expanded="${open[d.toggle]}` : ''}"><span class="name"></span><span class="mid">${d.ember != null ? '<span class="ember"></span>' : ''}</span><span class="val"></span>${d.toggle ? CHEV : ''}${d.action ? `<button type="button" class="act"${d.act ? ` data-act="${d.act}"` : ''}>${d.action}</button>` : ''}</div>`).join('')}</div>`;
+  }).join('');
+  document.querySelectorAll('[data-order]').forEach(b => b.setAttribute('aria-pressed', b.dataset.order === cpuOrder));
+  if (boardKey === 'cpu' && concept.cpu === 'storm' && cpuOrder === 'cores') {
+    const cores = sectionsEl.querySelector('.cores');
+    (cores.nextElementSibling?.classList.contains('groups') ? cores.nextElementSibling : cores).after($('historyBox'));
+  }
+  $('unit').textContent = B.unit; $('unit').className = B.unitClass;
+  $('unit').parentElement.classList.toggle('plain', B.unitClass !== 'deg');
+  const storm = (boardKey === 'cpu' && concept.cpu === 'storm') || (boardKey === 'memory' && FIGURES.includes(concept.memory));
+  $('popover').classList.toggle('storm', storm);
+  $('popover').classList.toggle('terrain', boardKey === 'memory' && concept.memory === 'strata');
+  $('heroLabel').textContent = B.label;
+  $('heroAside').textContent = storm ? B.aside(STATES[stateKey]) : '';
+  $('popover').classList.toggle('flanked', !!B.flank);
+  document.querySelectorAll('.tabs button[data-board]').forEach(b => b.setAttribute('aria-selected', b.dataset.board === boardKey && !inSettings));
+  renderSettings();
+  document.querySelectorAll('[data-concept]').forEach(b => b.setAttribute('aria-pressed', concept[b.dataset.concept] === b.dataset.value));
+  srcSmooth.fill(0); lastShown = null;
+}
+function fill(S) {
+  const boxes = sectionsEl.querySelectorAll('.box');
+  const maxW = variant.layout === 'offset' ? 118 : 176;
+  BOARDS[boardKey].sections(S).forEach((sec, si) => {
+    const box = boxes[si];
+    if (sec.cores) {
+      const groups = box.nextElementSibling?.classList.contains('groups') ? box.nextElementSibling.children : null;
+      if (groups) [[0, NP, 'performance'], [NP, NP + NE, 'efficiency']].forEach(([a, b, word], g) => {
+        const part = sec.cores.slice(a, b);
+        groups[g].textContent = `${b - a} ${word}, ${Math.min(...part)} to ${Math.max(...part)}%`;
+      });
+      box.querySelectorAll('.core, .wire').forEach((el, i) => {
+        const u = sec.cores[i], ink = css(volt(u / 100));
+        const em = el.querySelector('.ember'), v = el.querySelector('.cval');
+        if (v) { v.textContent = u; v.style.color = ink; }
+        if (sec.style.startsWith('wires')) { em.dataset.w = u / 100; return; }
+        // performance cores are the larger cells; the flag rides above the 0 to 1 load
+        if (sec.style === 'die') { em.dataset.w = u / 100 + (i < NP ? 2 : 0); return; }
+        em.style.backgroundColor = ink;
+        if (sec.style === 'bank') { em.style.width = '20px'; em.dataset.w = Math.max(0.001, u / 100 * BANK_H); return; }
+        if (sec.style === 'ladder') { em.style.width = '22px'; em.style.opacity = 0.35; em.dataset.w = Math.max(0.001, u / 100 * BANK_H); return; }
+        if (sec.style === 'storm') { em.style.width = (NP + NE > 18 ? 4 : 6) + 'px'; em.dataset.w = u / 100; return; }
+        em.style.width = (3 + u / 100 * 20) + 'px';
+        em.dataset.w = 0.16 + 0.84 * 0.42 * Math.sqrt(u / 100);
+        em.classList.toggle('still', sec.style === 'still');
+      });
+      return;
+    }
+    if (sec.zone) { let cum = 0; sec.zone.forEach((gb, i) => { cum += gb; layersTarget[i] = cum / INSTALLED; }); return; }
+    if (sec.terrain) {
+      // each label sits beside its layer where the layer meets now
+      let cum = 0; const ys = [];
+      sec.terrain.forEach(gb => { ys.push((cum + gb / 2) / INSTALLED * TERR_H); cum += gb; });
+      for (let i = 1; i < ys.length; i++) ys[i] = Math.max(ys[i], ys[i - 1] + 17);
+      ys[ys.length - 1] = Math.min(ys[ys.length - 1], TERR_H - 8);
+      for (let i = ys.length - 2; i >= 0; i--) ys[i] = Math.min(ys[i], ys[i + 1] - 17);
+      box.querySelectorAll('.lab').forEach((lab, i) => {
+        lab.style.bottom = (ys[i] - 8) + 'px';
+        lab.querySelector('.val').textContent = sec.terrain[i].toFixed(1) + ' GB';
+        lab.classList.toggle('quiet', i > 2);
+      });
+      const used = BOARDS.memory.series(S);
+      box.nextElementSibling.children[1].textContent = BOARDS.memory.range(Math.min(...used), Math.max(...used));
+      return;
+    }
+    if (sec.strata) {
+      // one layer per part, App at the bottom, thickness in GB of the installed total
+      let cum = 0; const ys = [];
+      sec.strata.forEach((gb, i) => { ys.push((cum + gb / 2) / INSTALLED * STRATA_H); cum += gb; layersTarget[i] = cum / INSTALLED; });
+      for (let i = 1; i < ys.length; i++) ys[i] = Math.max(ys[i], ys[i - 1] + 16);
+      ys[ys.length - 1] = Math.min(ys[ys.length - 1], STRATA_H - 8);
+      for (let i = ys.length - 2; i >= 0; i--) ys[i] = Math.min(ys[i], ys[i + 1] - 16);
+      box.querySelectorAll('.lab').forEach((lab, i) => {
+        lab.style.bottom = (ys[i] - 8) + 'px';
+        lab.querySelector('.val').textContent = sec.strata[i].toFixed(1) + ' GB';
+        lab.classList.toggle('quiet', i > 2);
+      });
+      return;
+    }
+    if (sec.vessel) return;
+    if (sec.segbar) { [...box.children].forEach((el, i) => { el.style.flex = sec.segbar[i]; el.style.opacity = [1, 0.7, 0.48, 0.22, 0.09][i]; }); return; }
+    [...box.children].forEach((row, i) => {
+      const d = sec.rows[i];
+      if (d.receipt) return;
+      const name = row.querySelector('.name'), val = row.querySelector('.val'), em = row.querySelector('.ember');
+      name.textContent = name.title = d.name;
+      val.textContent = d.val ?? ''; val.style.color = d.color ? css(d.color) : '';
+      row.classList.toggle('quiet', !!d.quiet);
+      if (em) {
+        em.style.width = Math.max(4, d.ember * maxW) + 'px';
+        em.style.backgroundColor = css(d.emberColor);
+        em.dataset.w = 0.16 + 0.84 * Math.sqrt(d.ember);
+        em.classList.toggle('still', !!d.still);
+      }
+    });
+  });
+}
+
+const stopsOf = list => list.map(([p, c]) => `<stop offset="${p}" stop-color="${css(c)}"/>`).join('');
+// the gradient spans the board's fixed axis; the chart shows a window of it
+function drawHistory(B, S) {
+  const h = B.series(S), now = h[h.length - 1], lo = Math.min(...h), hi = Math.max(...h);
+  const a = Math.min(lo - B.span * 0.27, hi - B.span), b = hi + B.span * 0.18, W = 360, H = 58;
+  const y = v => H - ((v - a) / (b - a)) * H, x = i => (i / (h.length - 1)) * W;
+  // each board's history is drawn in that board's own ink
+  const cpu = boardKey === 'cpu', wet = boardKey === 'memory' && concept.memory === 'water', axis = cpu ? [0, 100] : wet ? [0, INSTALLED] : B.axis;
+  for (const id of ['rampStroke', 'rampFill']) { $(id).innerHTML = stopsOf(cpu ? VOLT : wet ? WATER : STOPS); $(id).setAttribute('y1', y(axis[0])); $(id).setAttribute('y2', y(axis[1])); }
+  let d = '';
+  h.forEach((v, i) => { d += (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1); });
+  $('histLine').setAttribute('d', d); $('histKey').setAttribute('d', d);
+  $('histArea').setAttribute('d', d + `L${W} ${H}L0 ${H}Z`);
+  $('histNow').setAttribute('cx', W); $('histNow').setAttribute('cy', y(now));
+  $('histRange').textContent = B.range(lo, hi);
+  $('historyBox').setAttribute('aria-label', `${B.label}, last 3 minutes, ${B.range(lo, hi)}`);
+}
+
+function nearestState(t) {
+  return Object.keys(STATES).reduce((best, key) => Math.abs(STATES[key].T - t) < Math.abs(STATES[best].T - t) ? key : best);
+}
+
+let lastShown = null;
+applyVariant();
+document.querySelectorAll('[data-variant]').forEach(b => b.addEventListener('click', () => { variant[b.dataset.variant] = b.dataset.value; applyVariant(); }));
+document.querySelectorAll('.tabs button[data-board]').forEach(b => b.addEventListener('click', () => { boardKey = b.dataset.board; inSettings = false; build(); }));
+let coreCount = params.get('cores') in LAYOUTS ? +params.get('cores') : 12;
+applyCores(coreCount);
+const markCores = () => document.querySelectorAll('[data-cores]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.cores === coreCount));
+markCores();
+document.querySelectorAll('[data-cores]').forEach(b => b.addEventListener('click', () => {
+  coreCount = +b.dataset.cores; applyCores(coreCount); markCores(); boardKey = 'cpu'; build();
+}));
+if (['normal', 'warn', 'critical'].includes(params.get('pressure'))) pressureOverride = params.get('pressure');
+document.querySelectorAll('[data-pressure]').forEach(b => b.addEventListener('click', () => {
+  pressureOverride = b.dataset.pressure; boardKey = 'memory'; build();
+}));
+$('gear').addEventListener('click', () => { inSettings = !inSettings; build(); });
+document.querySelectorAll('[data-order]').forEach(b => b.addEventListener('click', () => { cpuOrder = b.dataset.order; boardKey = 'cpu'; inSettings = false; build(); }));
+$('settings').addEventListener('click', e => {
+  const b = e.target.closest('[data-set]');
+  if (b) { SETTINGS[+b.dataset.set].value = +b.dataset.opt; renderSettings(); }
+});
+document.querySelectorAll('[data-grant]').forEach(b => b.addEventListener('click', () => { grant = b.dataset.grant; inSettings = true; build(); }));
+document.querySelectorAll('[data-cond]').forEach(b => b.addEventListener('click', () => { cond = b.dataset.cond; boardKey = 'heat'; inSettings = false; build(); }));
+$('updateChip').addEventListener('click', () => { updateReady = !updateReady; lastShown = null; });
+if (['loading', 'none', 'failed', 'stale'].includes(params.get('cond'))) cond = params.get('cond');
+if (params.has('update')) updateReady = true;
+if (params.get('unit') === 'f') SETTINGS[1].value = 1;
+if (['idle', 'recording', 'done'].includes(params.get('session'))) session = params.get('session');
+sectionsEl.addEventListener('click', e => {
+  const act = e.target.closest('[data-act="session"]'), copy = e.target.closest('[data-copy]');
+  if (act) { session = session === 'recording' ? 'done' : 'recording'; build(); return; }
+  if (copy) { copy.textContent = 'Copied'; setTimeout(() => { copy.textContent = 'Copy'; }, 1500); return; }
+  const tog = e.target.closest('[data-toggle]'), jump = e.target.closest('[data-jump]');
+  if (tog) { open[tog.dataset.toggle] = !open[tog.dataset.toggle]; build(); }
+  if (jump) { boardKey = jump.dataset.jump; build(); }
+});
+sectionsEl.addEventListener('keydown', e => {
+  const tog = e.target.closest('[data-toggle]');
+  if (tog && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open[tog.dataset.toggle] = !open[tog.dataset.toggle]; build(); }
+});
+if (params.has('open')) params.get('open').split(',').forEach(k => { if (k in open) open[k] = true; });
+document.querySelectorAll('[data-concept]').forEach(b => b.addEventListener('click', () => {
+  concept[b.dataset.concept] = b.dataset.value; boardKey = b.dataset.concept; build();
+}));
+function paint() {
+  const S = STATES[stateKey], B = BOARDS[boardKey], shown = Math.round(T);
+  const water = boardKey === 'memory' && concept.memory === 'water';
+  document.documentElement.style.setProperty('--heat', water ? '#a9cdf5' : boardKey === 'cpu' ? css(volt(S.load / 100)) : css(ramp(B.level(S))));
+  document.documentElement.style.setProperty('--mb', css(ramp(norm(T))));
+  const key = `${boardKey} ${stateKey} ${shown} ${variant.layout} ${pressureOverride} ${cond} ${fahr()} ${session} ${updateReady}`;
+  if (key === lastShown) return;
+  lastShown = key;
+  const shownValue = B.value(S), missing = shownValue === '--';
+  $('temp').textContent = $('tempFill').textContent = shownValue;
+  // a missing reading is a quiet rule where the number stands, never a guessed value
+  if (missing) $('temp').innerHTML = '<span class="ph"></span>';
+  $('temp').parentElement.classList.toggle('none', missing);
+  $('mbTemp').textContent = cond === 'stale' ? deg(T) + '?' : cond === 'live' ? deg(T) : '--°';
+  const heat = boardKey === 'heat';
+  $('temp').parentElement.classList.toggle('dim', heat && cond !== 'live');
+  const note = heat && B.notice ? B.notice() : null, empty = heat && B.empty ? B.empty() : null;
+  $('histEmpty').hidden = !empty;
+  $('histEmpty').innerHTML = note ? `<span>${note[0]}</span>${note[1] ? `<button type="button" class="act">${note[1]}</button>` : ''}` : `<span>${empty ?? ''}</span>`;
+  $('histEmpty').classList.toggle('says', !!note);
+  document.querySelector('.history svg').style.display = empty ? 'none' : '';
+  $('update').hidden = !updateReady;
+  if (!inSettings) $('footLeft').textContent = !heat || cond === 'live' ? 'Read 3 s ago' : { loading: 'Waiting for the first reading', none: 'Temperature unavailable', failed: 'Read failed', stale: 'Stale 42 s' }[cond];
+  document.querySelectorAll('[data-cond]').forEach(b => b.setAttribute('aria-pressed', b.dataset.cond === cond));
+  $('updateChip').setAttribute('aria-pressed', updateReady);
+  $('mbArrow').style.display = S.trend ? '' : 'none';
+  const st = B.status(S);
+  $('verdict').parentElement.style.display = st ? '' : 'none';
+  if (st) { $('verdict').textContent = st[0]; $('why').textContent = st[1]; }
+  if (B.caption) $('heroLabel').textContent = B.caption(S);
+  if (B.flank) $('heroAside').textContent = '';
+  const flank = B.flank ? B.flank(S) : [[], []];
+  ['flankL', 'flankR'].forEach((id, i) => { $(id).innerHTML = flank[i].map(e => typeof e === 'string' ? `<div class="cap">${e}</div>` :
+    `<div><span class="k">${e[0]}</span><span class="v"${e[2] ? ` style="color:${e[2]}"` : ''}>${e[1]}</span></div>`).join(''); });
+  fill(S);
+  drawHistory(B, S);
+  if (empty) $('histRange').textContent = '';
+  $('scrub').value = shown; $('scrubOut').textContent = shown + '°C';
+  document.querySelectorAll('#chips button[data-state]').forEach(b => b.setAttribute('aria-pressed', b.dataset.state === stateKey));
+  document.querySelectorAll('[data-pressure]').forEach(b => b.setAttribute('aria-pressed', b.dataset.pressure === memPressure(S)));
+}
+
+document.querySelectorAll('#chips button[data-state]').forEach(b => b.addEventListener('click', () => {
+  stateKey = b.dataset.state; targetT = STATES[stateKey].T; lastShown = null; pressureOverride = null;
+  if (reduce) T = targetT;
+}));
+$('scrub').addEventListener('input', e => {
+  targetT = T = +e.target.value; stateKey = nearestState(T); lastShown = null;
+});
+
+// ---------- schlieren field ----------
+const canvas = $('field'), pop = $('popover');
+const gl = canvas.getContext('webgl', { antialias: false, alpha: false, preserveDrawingBuffer: true });
+const VERT = `attribute vec2 a; void main(){ gl_Position = vec4(a, 0., 1.); }`;
+const FRAG = `
+precision highp float;
+uniform vec2 u_res; uniform float u_dpr; uniform float u_time; uniform float u_t;
+uniform vec4 u_src[32]; uniform float u_count; uniform float u_vig; uniform float u_axis; uniform float u_spread;
+uniform vec4 u_calm[14]; uniform float u_calmK[14];
+uniform float u_scene; uniform vec4 u_box; uniform float u_layers[5]; uniform float u_tone[5]; uniform float u_freq[5];
+uniform float u_agit; uniform float u_fill; uniform float u_bankH; uniform float u_strike; uniform float u_dim; uniform float u_sat; uniform vec4 u_hist[30]; uniform float u_tank; uniform float u_lvl; uniform float u_cacheTop; uniform float u_boil; uniform float u_slosh;
+float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float noise(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f*f*(3.-2.*f);
+  return mix(mix(hash(i), hash(i+vec2(1.,0.)), u.x), mix(hash(i+vec2(0.,1.)), hash(i+vec2(1.,1.)), u.x), u.y); }
+float fbm(vec2 p){ float a = .5, s = 0.; for(int i=0;i<5;i++){ s += a*noise(p); p = p*2.03 + vec2(17.1, 9.2); a *= .5; } return s; }
+float fbm3(vec2 p){ float a = .55, s = 0.; for(int i=0;i<3;i++){ s += a*noise(p); p = p*1.9 + vec2(11.3, 4.7); a *= .45; } return s; }
+vec3 ramp(float t){
+  t = clamp(t, 0., 1.);
+  vec3 c0 = vec3(111.,156.,200.)/255., c1 = vec3(220.,230.,238.)/255., c2 = vec3(255.,227.,163.)/255.;
+  vec3 c3 = vec3(255.,176.,0.)/255., c4 = vec3(255.,112.,48.)/255., c5 = vec3(255.,64.,56.)/255.;
+  if (t < .3333) return mix(c0, c1, t/.3333);
+  if (t < .55) return mix(c1, c2, (t-.3333)/.2167);
+  if (t < .6667) return mix(c2, c3, (t-.55)/.1167);
+  if (t < .85) return mix(c3, c4, (t-.6667)/.1833);
+  return mix(c4, c5, (t-.85)/.15);
+}
+float calm(vec2 p){
+  float m = 1.;
+  for (int i = 0; i < 14; i++) {
+    vec4 r = u_calm[i];
+    if (r.z <= r.x) continue;
+    vec2 q = abs(p - (r.xy + r.zw)*.5) - (r.zw - r.xy)*.5;
+    float dist = length(max(q, 0.)) + min(max(q.x, q.y), 0.);
+    m *= mix(1., u_calmK[i], 1. - smoothstep(-4., 26., dist));
+  }
+  return m;
+}
+float envelope(vec2 p, float vig, float tm){
+  float total = 0.;
+  for (int i = 0; i < 32; i++) {
+    vec4 s = u_src[i];
+    float dy = p.y - s.y;
+    if (s.w <= 0. || dy < 0.) continue;
+    float h = dy / max(1., u_res.y - s.y);
+    float sway = (noise(vec2(h*2.4 - tm*.32, float(i)*7.3 + 2.)) - .5) * (26. + 96.*vig) * u_spread * smoothstep(0., .75, h);
+    float cx = mix(s.x, u_axis, smoothstep(0., .5, h)) + sway;
+    float w = s.z * (1. - .32*smoothstep(0., .07, h)) + (16. + 78.*vig) * u_spread * pow(h, .85) + 4.;
+    float dx = (p.x - cx) / w;
+    total += exp(-dx*dx*1.7) * smoothstep(0., 20., dy) * s.w * (1. - .5*h);
+  }
+  return total;
+}
+vec2 warpAt(vec2 p, float tm){
+  vec2 qt = vec2(p.x*.0105, p.y*.0085 - tm*.42);
+  return vec2(fbm3(qt*1.3 + vec2(0., tm*.08)), fbm3(qt*1.3 + vec2(5.2, 1.3 - tm*.06))) - .5;
+}
+float threads(vec2 p){
+  float vig = u_vig;
+  float tm = u_time * (.22 + 1.05*vig);
+  float hh = p.y / u_res.y;
+  vec2 warp = warpAt(p, tm);
+  float bend = (8. + 74.*vig) * smoothstep(.12, .7, hh);
+  vec2 q = vec2((p.x + warp.x*bend) * .15, p.y*.0058 - tm*.9 + warp.y*.5);
+  float r1 = 1. - abs(2.*noise(q) - 1.);
+  float r2 = 1. - abs(2.*noise(q*2.3 + 7.1) - 1.);
+  return envelope(p, vig, tm) * (pow(r1, 9.) + .55*pow(r2, 13.));
+}
+vec3 volt(float t){
+  t = clamp(t, 0., 1.);
+  vec3 a = vec3(.36, .30, .95), b = vec3(.72, .66, 1.), c = vec3(.95, .93, 1.);
+  return t < .5 ? mix(a, b, t/.5) : mix(b, c, (t - .5)/.5);
+}
+float ridge(vec2 q){ return 1. - abs(2.*noise(q) - 1.); }
+// angular noise: straight runs between kinks, the way a discharge channel breaks
+float lnoise(float x, float seed, float t){
+  float i = floor(x), f = fract(x);
+  return mix(noise(vec2(i*1.31 + seed, t)), noise(vec2((i + 1.)*1.31 + seed, t)), f) - .5;
+}
+float kink(float x, float seed, float t){
+  return lnoise(x/26., seed, t)*26. + lnoise(x/9., seed + 17., t*1.7)*10. + lnoise(x/3.5, seed + 31., t*2.3)*3.2;
+}
+// the CPU and Memory figures; the Heat plume is drawn in main
+vec3 scene(vec2 p){
+  float tm = u_time;
+  vec3 acc = vec3(0.);
+  if (u_scene > 10.5 && u_scene < 11.5) {
+    // storm: a bolt climbs from every core, they join into one channel and strike the load reading
+    float tr = tm*(.7 + 2.8*u_vig), fan = u_bankH;
+    float trunk = kink(p.y, 71., tr) * 1.05;
+    float below = 1. - smoothstep(u_strike - 7., u_strike + 3., p.y);
+    for (int i = 0; i < 32; i++) {
+      vec4 s = u_src[i];
+      float dy = p.y - s.y;
+      if (s.w <= 0. || s.z <= 0. || dy < 0.) continue;
+      float load = clamp(s.w, 0., 1.), fi = float(i);
+      float hf = dy / fan;
+      float m = smoothstep(0., .82, hf);
+      float own = kink(p.y, fi*13. + 5., tr*1.2) * .6 * smoothstep(0., .1, hf);
+      float x = mix(s.x, u_axis, m) + mix(own, trunk, smoothstep(.4, .82, hf));
+      float d = abs(p.x - x);
+      // current surges up the channel, faster from busier cores
+      float surge = pow(.5 + .5*sin(dy*.05 - tm*(3. + 7.*load) + fi*1.9), 6.);
+      float fl = (.8 + .2*noise(vec2(tm*8., fi*3.))) * (1. + 1.1*surge);
+      // joined, the channel carries the same total whatever the core count
+      float share = 1. - (1. - 2.16 / max(1., u_count))*m;
+      // a twig splits off each bolt and dies away
+      float fs = floor(tm*1.4 + fi*.37), age = 1. - fract(tm*1.4 + fi*.37);
+      float fy = p.y - (s.y + (.2 + .55*hash(vec2(fs, fi))) * fan), flen = 14. + 20.*hash(vec2(fs*1.7, fi + 3.));
+      float twig = 0.;
+      if (fy > 0. && fy < flen) {
+        float sg = hash(vec2(fs, fi + 9.)) > .5 ? 1. : -1.;
+        float df = abs(p.x - (x + sg*fy*.6 + lnoise(p.y/4., fi + fs, tr)*2.));
+        twig = exp(-df*df*3.) * (1. - fy/flen) * age*age * .55 * load;
+      }
+      acc += volt(load) * fl * below * (share * exp(-d*d*(2.6 - 1.4*load - .8*m)) * (.3 + load) + exp(-d*.3) * load * (.13*share + .05*m) + twig);
+      acc += vec3(1.) * exp(-d*d*6.5) * .42 * load * share * below * fl;
+    }
+    // forks leave the main channel and die away
+    float base = u_src[0].y + fan;
+    for (int k = 0; k < 3; k++) {
+      float fk = float(k);
+      float fs = floor(tm*(1.2 + 1.6*u_vig) + fk*.41), age = 1. - fract(tm*(1.2 + 1.6*u_vig) + fk*.41);
+      float fy = p.y - (base + (.1 + .6*hash(vec2(fs, fk + 2.))) * (u_strike - base)), flen = 34. + 56.*hash(vec2(fs*1.3, fk));
+      if (fy < 0. || fy > flen) continue;
+      float sg = hash(vec2(fs, fk + 9.)) > .5 ? 1. : -1.;
+      float d = abs(p.x - (u_axis + trunk + sg*fy*.6 + lnoise(p.y/6., fs + fk*7., tr)*5.));
+      acc += volt(u_vig) * (exp(-d*d*2.6) + exp(-d*.5)*.1) * (1. - fy/flen) * age*age * .8 * smoothstep(.15, .6, u_vig) * below;
+    }
+    // where it lands
+    vec2 q = (p - vec2(u_axis + kink(u_strike, 71., tr)*1.05, u_strike)) * vec2(1., 1.5);
+    float r = length(q);
+    acc += volt(u_vig) * (exp(-r*r*.02)*.4 + exp(-r*.22)*.3) * (.3 + .9*u_vig) + vec3(1.) * exp(-r*r*.14) * .55 * u_vig;
+  } else if (u_scene > 13.5 && u_scene < 14.5) {
+    // waterline: the popover is a tank holding the installed memory, and it is this full
+    float W = u_res.x, cz = calm(p);
+    vec3 deep = vec3(.04, .11, .25), lit = vec3(.33, .58, .92);
+    // pressure has its own ink: amber at warn, red at critical
+    vec3 pc = mix(mix(vec3(.72, .86, 1.), vec3(1., .69, 0.), smoothstep(.1, .4, u_agit)), vec3(1., .26, .22), smoothstep(.55, 1., u_agit));
+    // the surface only says how full: a slow swell, the slosh after a change, and a ring wherever a bubble breaks
+    float swell = sin(p.x*.022 + tm*.9)*1.5 + sin(p.x*.051 - tm*1.4 + 1.3)*.8 + u_slosh*cos(3.14159*p.x / W);
+    float up0 = p.y - (u_lvl + swell);
+    float pops = 0., rings = 0.;
+    for (int i = 0; i < 11; i++) {
+      float fi = float(i), h = hash(vec2(fi, 1.7)), h2 = hash(vec2(fi, 5.1)), h3 = hash(vec2(fi, 9.3));
+      float thr = i < 2 ? -1. : (i < 7 ? h2*.42 : .62 + .3*h2);
+      float act = smoothstep(thr, thr + .1, u_agit);
+      if (act <= 0.) continue;
+      float sx = W * (.37 + .38*fract(h + fi*.618));
+      float sp = 24. + 18.*h3, v = 32. + 36.*h;
+      float ph = (u_lvl - u_boil*v) / sp;
+      float j = ceil(ph), fresh = j - ph;
+      float there = step(hash(vec2(j, fi*3.1)), mix(.22, .45 + .5*u_agit, smoothstep(0., .3, u_agit))) * act;
+      float dx = abs(p.x - sx);
+      pops += there * exp(-fresh*3.2) * cos(dx*.3 - fresh*9.) * exp(-dx / (8. + 46.*fresh)) * (2.6 + 3.6*u_agit);
+      float e = length(vec2(dx, (up0 - 6.)*4.5));
+      rings += there * exp(-pow(e - fresh*70., 2.)*.03) * exp(-fresh*2.6);
+    }
+    float depth = u_lvl + swell + pops - p.y;
+    if (depth > 0.) {
+      float fall = exp(-depth / 120.);
+      // light from the surface: a net of caustics near the top, shafts reaching down
+      vec2 wq = warpAt(p*1.4, tm*.6);
+      float c1 = ridge(vec2(p.x*.021 + tm*.05, p.y*.034 + tm*.03) + wq*.9);
+      float c2 = ridge(vec2(p.x*.034 - tm*.04, p.y*.055 - tm*.02) + wq*.6 + 7.);
+      float caus = pow(c1*c2, 2.6);
+      float ray = pow(noise(vec2((p.x + depth*.42)*.026 + tm*.06, 2.)), 3.) * exp(-depth / 260.);
+      acc += deep * (.35 + .95*fall) * mix(.7, 1., cz) + lit * (caus*(.1 + .85*fall) + ray*.55) * cz;
+      // what drives the boil glows up from the floor of the tank
+      acc += pc * exp(-p.y / 120.) * u_agit*u_agit * .34 * mix(.5, 1., cz) * (.8 + .2*noise(vec2(p.x*.02, tm*1.5)));
+      // pressure is the boil: none when normal, a simmer from a few points at warn, a rolling boil at critical
+      for (int i = 0; i < 11; i++) {
+        float fi = float(i), h = hash(vec2(fi, 1.7)), h2 = hash(vec2(fi, 5.1)), h3 = hash(vec2(fi, 9.3));
+        float thr = i < 2 ? -1. : (i < 7 ? h2*.42 : .62 + .3*h2);
+        float act = smoothstep(thr, thr + .1, u_agit);
+        if (act <= 0.) continue;
+        float sx = W * (.37 + .38*fract(h + fi*.618));
+        float sp = 24. + 18.*h3, v = 32. + 36.*h;
+        float j = floor((p.y - u_boil*v) / sp + .5);
+        float yj = j*sp + u_boil*v;
+        if (yj > u_lvl || yj < 0.) continue;
+        float there = step(hash(vec2(j, fi*3.1)), mix(.22, .45 + .5*u_agit, smoothstep(0., .3, u_agit))) * act;
+        if (there <= 0.) continue;
+        float rise = yj / max(u_lvl, 1.), hb = hash(vec2(j*1.3, fi + 2.));
+        // a bubble swells as it climbs, zigzags, and is never round for long
+        float R = (1.6 + 4.6*hb*hb) * (1. + .5*u_agit) * (.65 + .6*rise);
+        vec2 q = p - vec2(sx + sin(yj*.085 + j*1.7) * (5. + 8.*u_agit) * smoothstep(0., 50., yj), yj);
+        float wob = .16 * sin(tm*(8. + 6.*hb) + j*2.3) * smoothstep(2., 5., R);
+        q *= vec2(1. - wob, 1. + wob);
+        float r = length(q);
+        if (r > R + 3.) continue;
+        float a = there * smoothstep(0., 24., yj) * (1. - smoothstep(u_lvl - R - 3., u_lvl - R + 1., yj));
+        // glass, not ink: clear in the middle, a soft rim that catches the light, one small glint
+        float t = r / R;
+        float rim = smoothstep(.45, 1., t) * (1. - smoothstep(1., 1. + 1.6 / R, t));
+        vec2 hq = q - vec2(-R*.4, R*.42), lq = q - vec2(R*.35, -R*.4);
+        vec3 bc = mix(pc, vec3(1.), .15 + .75*rise);
+        acc += a * cz * (bc * (rim*rim*.3 + (1. - smoothstep(.9, 1.05, t)) * .03 + exp(-dot(lq, lq) * 5. / (R*R)) * .1) + vec3(1.) * exp(-dot(hq, hq) * 6. / (R*R)) * .34);
+      }
+      // fizz: a fine, fast stream of small bubbles between the big ones
+      for (int i = 0; i < 9; i++) {
+        float fi = float(i), h = hash(vec2(fi, 21.7)), th = .12 + .5*hash(vec2(fi, 25.1));
+        float act = smoothstep(th, th + .18, u_agit);
+        if (act <= 0.) continue;
+        float sp = 11. + 8.*hash(vec2(fi, 29.3)), v = 70. + 60.*h;
+        float j = floor((p.y - u_boil*v) / sp + .5), yj = j*sp + u_boil*v;
+        if (yj > u_lvl - 2. || yj < 0. || hash(vec2(j, fi*4.3)) > .35 + .5*u_agit) continue;
+        vec2 q = p - vec2(W * (.36 + .4*fract(h + fi*.618)) + sin(yj*.11 + j*2.1) * (2. + 4.*u_agit) + (hash(vec2(j, fi)) - .5)*8., yj);
+        float R = .8 + 1.1*hash(vec2(j*1.7, fi)), r = length(q);
+        acc += cz * act * mix(pc, vec3(1.), .2 + .7*yj / max(u_lvl, 1.)) * smoothstep(0., 20., yj) * (exp(-pow(r - R, 2.)*3.) * .2 + exp(-r*r*1.2) * .05);
+      }
+    } else {
+      float up = -depth, band = 11.;
+      // the surface, seen from just above: glints, and the rings bubbles leave
+      if (up < band + 3.) {
+        float spec = pow(ridge(vec2(p.x*.03 + tm*.25, up*.45 - tm*.2)), 5.);
+        acc += cz * (lit * (1. - smoothstep(band - 1., band + 1., up)) * (.14 + .45*spec) + mix(pc, vec3(1.), .5) * rings * .9 * (1. - smoothstep(band - 1., band + 1., up)));
+        acc += cz * vec3(.7, .82, 1.) * exp(-pow(up - band, 2.)*.9) * .24;
+      }
+      // cached memory hangs above the surface as mist: there until something needs the room
+      float mh = u_cacheTop - u_lvl;
+      float m = fbm3(vec2(p.x*.014 - tm*.05, p.y*.11 - tm*.05));
+      float wisp = pow(ridge(vec2(p.x*.02 + m*2.4, p.y*.03 - tm*.04)), 7.);
+      acc += cz * lit * wisp * step(band, up) * (1. - smoothstep(mh - 14., mh + 2., up)) * (.07 + .14*exp(-up / 30.));
+    }
+    float d = abs(depth);
+    acc += cz * (lit * exp(-d*.2) * .42 + vec3(1.) * exp(-d*d*.5) * .95);
+    // graduations on the vessel wall, every tenth of what is installed
+    float fr = p.y / u_tank;
+    if (fr > .02 && fr < 1.01) {
+      float dt = abs(fract(fr*10. + .5) - .5) / 10. * u_tank;
+      float len = abs(fract(fr*2. + .5) - .5) < .02 ? 11. : 6.;
+      float wall = step(u_res.x - len, p.x) + step(p.x, len);
+      acc += vec3(.62, .68, .78) * exp(-dt*dt*1.6) * .34 * wall;
+    }
+  }
+  return acc;
+}
+void main(){
+  vec2 p = gl_FragCoord.xy / u_dpr;
+  float vig = u_vig;
+  float hh = p.y / u_res.y;
+  vec3 hot = ramp(u_t - .26*hh);
+  float gain = (.34 + .66*vig) * (1. - .62*smoothstep(.9, .985, hh)) * calm(p);
+  vec3 col = vec3(6., 8., 11.)/255.;
+  if (u_scene > .5) {
+    col += scene(p) * (u_scene > 13.5 && u_scene < 14.5 ? 1. : calm(p));
+  } else {
+    float th = threads(p);
+    col += hot * th * 1.5 * gain;
+    col += hot * envelope(p, vig, u_time * (.22 + 1.05*vig)) * .035 * gain;
+  }
+  col = mix(vec3(6., 8., 11.)/255., col, u_dim);
+  col = mix(vec3(dot(col, vec3(.3, .5, .2))), col, u_sat);
+  col = col / (1. + .55*dot(col, vec3(.3, .5, .2)));
+  col += (hash(gl_FragCoord.xy + fract(u_time)*61.) - .5) * .012;
+  gl_FragColor = vec4(col, 1.);
+}`;
+function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s)); return s; }
+let U = null, dpr = 1;
+if (gl) {
+  const prog = gl.createProgram();
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, VERT)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FRAG));
+  gl.linkProgram(prog); gl.useProgram(prog);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+  const a = gl.getAttribLocation(prog, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+  U = { res: gl.getUniformLocation(prog, 'u_res'), dpr: gl.getUniformLocation(prog, 'u_dpr'),
+        time: gl.getUniformLocation(prog, 'u_time'), t: gl.getUniformLocation(prog, 'u_t'), vig: gl.getUniformLocation(prog, 'u_vig'),
+        src: gl.getUniformLocation(prog, 'u_src'), axis: gl.getUniformLocation(prog, 'u_axis'),
+        spread: gl.getUniformLocation(prog, 'u_spread'),
+        calm: gl.getUniformLocation(prog, 'u_calm'), calmK: gl.getUniformLocation(prog, 'u_calmK') };
+  for (const n of ['scene', 'box', 'layers', 'tone', 'freq', 'agit', 'fill', 'bankH', 'strike', 'dim', 'sat', 'count', 'hist', 'tank', 'lvl', 'cacheTop', 'boil', 'slosh']) U[n] = gl.getUniformLocation(prog, 'u_' + n);
+}
+function resize() {
+  dpr = Math.min(2, devicePixelRatio || 1);
+  const w = pop.offsetWidth, h = pop.offsetHeight;
+  if (canvas.width !== w * dpr || canvas.height !== h * dpr) { canvas.width = w * dpr; canvas.height = h * dpr; }
+  gl && gl.viewport(0, 0, canvas.width, canvas.height);
+}
+// text zones the field thins out behind: [selector(s), remaining field strength]
+const CALM = [['.tabs button[data-board]', .12], ['.tabs .gear', .2], ['.temp', .5], ['#heroLabel', .04], ['#heroAside', .04], ['.history svg', .82],
+              ['.axis span:nth-child(1)', .04], ['.axis span:nth-child(2)', .03], ['.axis span:nth-child(3)', .04],
+              ['#sections .name, #sections h3', .06, 'column'], ['#sections .val, #sections .jump, #sections .act', .06, 'column'], ['#flankL', .05], ['#flankR', .05], ['.status p, .foot span', .12]];
+const calmRects = new Float32Array(56), calmK = new Float32Array(14).fill(1);
+function calmZones() {
+  const pr = pop.getBoundingClientRect(), k = pop.offsetWidth / pr.width, h = pop.offsetHeight;
+  const range = document.createRange();
+  calmRects.fill(0);
+  CALM.forEach(([sel, strength, only], i) => {
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    if (!pop.querySelector(sel) || (only === 'column' && scene() !== 0 && scene() !== 14)) return;
+    pop.querySelectorAll(sel).forEach(el => {
+      if (!el.textContent && !el.children.length && !(el instanceof SVGElement)) return;
+      // the ink itself, not the block that holds it
+      range.selectNodeContents(el);
+      let r = range.getBoundingClientRect();
+      if (!r.width || el instanceof SVGElement) r = el.getBoundingClientRect();
+      if (!r.width && !r.height) return;
+      x0 = Math.min(x0, r.left); y0 = Math.min(y0, r.top); x1 = Math.max(x1, r.right); y1 = Math.max(y1, r.bottom); });
+    if (x1 < x0) return;
+    calmRects.set([(x0 - pr.left) * k, h - (y1 - pr.top) * k, (x1 - pr.left) * k, h - (y0 - pr.top) * k], i * 4);
+    calmK[i] = only === 'column' && scene() === 14 ? 0.1 : strength;
+  });
+}
+const srcSmooth = new Float32Array(128);
+let held = 20, dimNow = 1;
+let axis = 200, spread = 1, level = -1, vigor = -1, agit = 0, fillAmt = 0.5, cacheAmt = 0.6, boil = 0, lastNow = 0, sloshPos = 0, sloshVel = 0, prevLvl = null;
+const layers = new Float32Array([0.2, 0.4, 0.6, 0.8, 1]), TONE = new Float32Array([1, 0.6, 0.78, 0.13, 0.015]), FREQ = new Float32Array([0.3, 0.55, 1.5, 0.4, 0.4]);
+function sources() {
+  const h = pop.offsetHeight, embers = sectionsEl.querySelectorAll('.ember:not(.still)');
+  for (let i = 0; i < 32; i++) {
+    const em = embers[i];
+    if (!em) { srcSmooth.fill(0, i * 4, i * 4 + 4); continue; }
+    // offset geometry, so page transforms do not skew the field
+    let x = em.offsetLeft, y = em.offsetTop, n = em.offsetParent;
+    while (n && n !== pop) { x += n.offsetLeft; y += n.offsetTop; n = n.offsetParent; }
+    const target = [x + em.offsetWidth / 2, h - y, em.offsetWidth / 2, +em.dataset.w || 0];
+    for (let j = 0; j < 4; j++) {
+      const idx = i * 4 + j;
+      srcSmooth[idx] = srcSmooth[idx] === 0 || reduce ? target[j] : srcSmooth[idx] + (target[j] - srcSmooth[idx]) * 0.08;
+    }
+  }
+  return srcSmooth;
+}
+const frozen = params.has('freeze') ? +params.get('freeze') : (reduce ? 14 : null);
+const t0 = performance.now();
+function frame(now) {
+  if (Math.abs(targetT - T) > 0.05) T += (targetT - T) * 0.06; else T = targetT;
+  paint();
+  if (gl) {
+    resize();
+    gl.uniform2f(U.res, pop.offsetWidth, pop.offsetHeight);
+    gl.uniform1f(U.dpr, dpr);
+    // a stale reading stops the clock: the field holds where it was and drains of colour
+    const stale = boardKey === 'heat' && cond === 'stale' && !inSettings, clock = 20 + (now - t0) / 1000;
+    if (!stale) held = clock;
+    gl.uniform1f(U.time, frozen ?? (stale ? held : clock));
+    dimNow += ((noTemp() ? 0 : stale ? 0.5 : 1) - dimNow) * (reduce || frozen != null ? 1 : 0.08);
+    gl.uniform1f(U.dim, dimNow); gl.uniform1f(U.sat, stale ? 0.25 : 1);
+    const S = STATES[stateKey], B = BOARDS[boardKey];
+    level = level < 0 || reduce ? B.level(S) : level + (B.level(S) - level) * 0.06;
+    vigor = vigor < 0 || reduce ? B.vigor(S) : vigor + (B.vigor(S) - vigor) * 0.06;
+    gl.uniform1f(U.t, level); gl.uniform1f(U.vig, vigor);
+    const ease = reduce || frozen != null ? 1 : 0.07;
+    agit += (({ normal: 0, warn: 0.5, critical: 1 })[memPressure(S)] - agit) * ease;
+    fillAmt += (S.mem.used / INSTALLED - fillAmt) * ease;
+    cacheAmt += ((S.mem.used + S.mem.parts[3]) / INSTALLED - cacheAmt) * ease;
+    // bubbles keep their place when the pressure changes: the clock speeds up, it does not jump
+    boil = frozen != null ? frozen * (0.6 + 1.4 * agit) : boil + Math.min(0.05, (now - lastNow) / 1000) * (0.6 + 1.4 * agit);
+    lastNow = now; gl.uniform1f(U.boil, boil);
+    for (let i = 0; i < 5; i++) layers[i] += (layersTarget[i] - layers[i]) * ease;
+    gl.uniform1f(U.scene, scene()); gl.uniform1f(U.count, NP + NE);
+    memHist(S); gl.uniform4fv(U.hist, S.memHistFlat); gl.uniform1f(U.agit, agit); gl.uniform1f(U.fill, fillAmt); gl.uniform1f(U.bankH, scene() === 7 ? CELL_H : scene() === 11 ? FAN_H : BANK_H);
+    // the bolt ends on the baseline of the big number
+    const tb = $('temp').getBoundingClientRect(), pb = pop.getBoundingClientRect();
+    gl.uniform1f(U.strike, pop.offsetHeight - ((tb.bottom - pb.top) * (pop.offsetWidth / pb.width) - 24));
+    // the tank runs from the foot of the popover to just under the tabs
+    const kx = pop.offsetWidth / pb.width, tf = $('tempFill');
+    const tank = pop.offsetHeight - ((pop.querySelector('.tabs').getBoundingClientRect().bottom - pb.top) * kx + 8);
+    gl.uniform1f(U.tank, tank); gl.uniform1f(U.lvl, fillAmt * tank); gl.uniform1f(U.cacheTop, cacheAmt * tank);
+    // a change in level sets the tank sloshing, and it settles in a couple of seconds
+    const lvlPx = fillAmt * tank, dts = Math.min(0.05, (now - lastNow) / 1000);
+    if (prevLvl != null && frozen == null && !reduce) sloshVel += Math.max(-30, Math.min(30, lvlPx - prevLvl)) * 1.1;
+    prevLvl = lvlPx;
+    sloshVel += (-34 * sloshPos - 2.4 * sloshVel) * dts; sloshPos = Math.max(-16, Math.min(16, sloshPos + sloshVel * dts));
+    gl.uniform1f(U.slosh, frozen != null || reduce ? 0 : sloshPos);
+    const base = $('temp');
+    if (scene() === 14) {
+      // below the waterline the reading is seen through the water: tinted and refracted
+      const cut = Math.max(0, pop.offsetHeight - lvlPx - (tb.top - pb.top) * kx);
+      tf.style.display = ''; tf.style.clipPath = `inset(${cut}px 0 0 0)`;
+      base.style.clipPath = `inset(0 0 ${Math.max(0, tb.height * kx - cut)}px 0)`;
+      const tw = frozen ?? now / 1000;
+      $('refractMap').setAttribute('scale', reduce ? 5 : 7 + 3 * Math.sin(tw * 2.1));
+      $('refractNoise').setAttribute('baseFrequency', `0.008 ${(0.05 + (reduce ? 0 : 0.008 * Math.sin(tw * 1.3))).toFixed(4)}`);
+    } else { tf.style.display = 'none'; base.style.clipPath = ''; }
+    gl.uniform1fv(U.layers, layers); gl.uniform1fv(U.tone, TONE); gl.uniform1fv(U.freq, FREQ);
+    const g = sectionsEl.querySelector('.geom');
+    if (g) {
+      let gx = g.offsetLeft, gy = g.offsetTop, n = g.offsetParent;
+      while (n && n !== pop) { gx += n.offsetLeft; gy += n.offsetTop; n = n.offsetParent; }
+      gl.uniform4f(U.box, gx, pop.offsetHeight - gy - g.offsetHeight, gx + g.offsetWidth, pop.offsetHeight - gy);
+    }
+    calmZones(); gl.uniform4fv(U.calm, calmRects); gl.uniform1fv(U.calmK, calmK);
+    gl.uniform4fv(U.src, sources());
+    const off = pop.classList.contains('offset');
+    axis += ((off ? 90 : pop.offsetWidth / 2) - axis) * (reduce ? 1 : 0.08);
+    spread += ((off ? 0.46 : 1) - spread) * (reduce ? 1 : 0.08);
+    gl.uniform1f(U.axis, axis); gl.uniform1f(U.spread, spread);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+  requestAnimationFrame(frame);
+}
+function audit() {
+  const lin = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+  const lum = (r, g, b) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  const pr = pop.getBoundingClientRect(), out = [];
+  const targets = ['.hist-empty span', '.receipt pre', '.rc-foot span', '.update span', '.tabs button', '.flank .k', '.flank .v', '.flank .cap', '.set-title', '.set-ver', '.set-label', '.set-note span', '.seg button[aria-checked="false"]', '.jump', '.act', '.source-name', '.verdict', '.why', '.axis span', 'h3', '.row .name', '.row .val', '.lab .name', '.lab .val', '.taxis span', '.bank span', '.cval', '.cname', '.foot span'];
+  for (const sel of targets) pop.querySelectorAll(sel).forEach(el => {
+    const range = document.createRange(); range.selectNodeContents(el);
+    const r = range.getBoundingClientRect(); if (!r.width) return;
+    const x = Math.round((r.left - pr.left) * dpr), y = Math.round((pr.bottom - r.bottom) * dpr);
+    const w = Math.max(1, Math.round(r.width * dpr)), h = Math.max(1, Math.round(r.height * dpr));
+    const px = new Uint8Array(w * h * 4); gl.readPixels(x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    const m = getComputedStyle(el).color.match(/[\d.]+/g).map(Number), a = m[3] ?? 1;
+    let worst = 99;
+    for (let i = 0; i < px.length; i += 4) {
+      const bg = lum(px[i], px[i + 1], px[i + 2]);
+      const fg = lum(m[0] * a + px[i] * (1 - a), m[1] * a + px[i + 1] * (1 - a), m[2] * a + px[i + 2] * (1 - a));
+      worst = Math.min(worst, (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05));
+    }
+    out.push([+worst.toFixed(2), sel, el.textContent.trim().slice(0, 18)]);
+  });
+  out.sort((a, b) => a[0] - b[0]);
+  const pre = document.createElement('pre'); pre.id = 'audit';
+  pre.textContent = `HEIGHT ${pop.offsetHeight} ` + 'AUDIT ' + JSON.stringify(out.slice(0, 6));
+  document.body.append(pre);
+}
+build();
+paint();
+requestAnimationFrame(frame);
+if (params.has('audit')) setTimeout(audit, 1200);
+</script>
+</body>
+</html>
