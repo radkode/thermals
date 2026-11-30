@@ -89,6 +89,38 @@ extension UpdraftTests {
         #expect(try !tinted(10), "A low one covers none of it")
     }
 
+    @Test func tintFollowsATiltedSurface() throws {
+        let clock = FieldClock()
+        var date = Date(timeIntervalSinceReferenceDate: 0)
+        func tank(_ used: Double) -> FieldShape { FieldFigure.tank(used: used, cached: used, boil: 0).shape(sources: [], tank: 757)! }
+        _ = clock.advance(to: date, toward: tank(0.2))
+        while abs(clock.phase.slosh) < 6, date.timeIntervalSinceReferenceDate < 3 {
+            date.addTimeInterval(1.0 / 30)
+            _ = clock.advance(to: date, toward: tank(0.9))
+        }
+        let slosh = clock.phase.slosh
+        #expect(abs(slosh) >= 6, "The surface must be tilted for this to measure anything")
+        // Held in motion, so the number is drawn with the clock's slosh. A row of blocks stands in for the digits.
+        func tinted(in area: CGRect, of bitmap: NSBitmapImageRep) -> Int {
+            let tint = Updraft.waterReading
+            return pixels(bitmap, in: area).filter {
+                abs($0[0] - tint.red) < 0.05 && abs($0[1] - tint.green) < 0.05 && abs($0[2] - tint.blue) < 0.05
+            }.count
+        }
+        let view = Color.white.frame(width: 400, height: 200)
+            .modifier(Submerged(level: 0.5))
+            .environment(\.fieldMoment, FieldMoment(clock: clock, moves: false))
+            .coordinateSpace(.named(Updraft.Field.space))
+        let drawn = try render(view)
+        let left = tinted(in: CGRect(x: 10, y: 0, width: 40, height: 200), of: drawn)
+        let right = tinted(in: CGRect(x: 350, y: 0, width: 40, height: 200), of: drawn)
+        #expect(left > 500 && right > 500, "Both ends must reach the water, got \(left) and \(right)")
+        #expect((left > right) == (slosh > 0), "A slosh of \(slosh) raises the left end, got \(left) and \(right)")
+        // Each end is 40 points wide at 2x: the two waterlines differ by nearly twice the slosh.
+        let difference: Double = Double(left - right) / 160
+        #expect(abs(difference - 2 * slosh) < 4, "The ends differ by \(difference) points at a slosh of \(slosh)")
+    }
+
     @Test func pressureChangesTheBubblesAndNotTheLevel() throws {
         func warmth(_ pressure: MemoryPressure) throws -> Double {
             let field = try render(popover(PreviewMonitors.tank(used: 27, pressure: pressure), .ram, height: 2000).environment(\.inkAudit, InkAudit()))

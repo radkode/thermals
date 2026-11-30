@@ -209,6 +209,12 @@ static float kink(float x, float seed, float t) {
     return finish(ground + lit * calm(local, zones, zoneCount), ground, dim, saturation, local, seconds);
 }
 
+// How far the tank's surface stands from its level at `x`: a slow swell, and the slosh after a change.
+// The tank and the number in it both use this, so the tint follows the surface.
+static float swellAt(float x, float width, float seconds, float slosh) {
+    return sin(x * 0.022 + seconds * 0.9) * 1.5 + sin(x * 0.051 - seconds * 1.4 + 1.3) * 0.8 + slosh * cos(M_PI_F * x / width);
+}
+
 static float ridge(float2 q) { return 1.0 - abs(2.0 * valueNoise(q) - 1.0); }
 
 // Where one of the eleven bubble streams stands, how fast it climbs and whether this pressure starts it.
@@ -256,9 +262,8 @@ static float bubbleIsThere(float j, float index, float pressure) {
     float3 ink = mix(mix(clear, amber, smoothstep(0.1, 0.4, pressure)), red, smoothstep(0.55, 1.0, pressure));
     float3 light = float3(0);
 
-    // The surface only says how full: a slow swell, the slosh after a change, and a ring wherever a bubble breaks.
-    float swell = sin(p.x * 0.022 + seconds * 0.9) * 1.5 + sin(p.x * 0.051 - seconds * 1.4 + 1.3) * 0.8
-        + slosh * cos(M_PI_F * p.x / size.x);
+    // The surface only says how full. Besides its swell, it rings wherever a bubble breaks.
+    float swell = swellAt(p.x, size.x, seconds, slosh);
     float above = p.y - (level + swell);
     float pops = 0.0;
     float rings = 0.0;
@@ -367,9 +372,11 @@ static float bubbleIsThere(float j, float index, float pressure) {
     return finish(ground + light, ground, dim, saturation, local, seconds);
 }
 
-// The large number where it stands in the water: tinted and bent by it. `waterline` is in the number's own space, y down.
-[[ stitchable ]] half4 updraftSubmerged(float2 position, SwiftUI::Layer layer, float waterline, float seconds, float bend, half4 tint) {
-    if (position.y < waterline) { return layer.sample(position); }
+// The large number where it stands in the water: tinted and bent by it. `waterline` is the level in the number's own space, y down.
+// `left` and `width` place that space in the field.
+[[ stitchable ]] half4 updraftSubmerged(float2 position, SwiftUI::Layer layer, float waterline, float left, float width,
+                                        float seconds, float slosh, float bend, half4 tint) {
+    if (position.y < waterline - swellAt(position.x - left, width, seconds, slosh)) { return layer.sample(position); }
     float2 q = float2(position.x * 0.008, position.y * (0.05 + 0.008 * sin(seconds * 1.3)));
     // The browser's turbulence stays near its midpoint, so the spec's bend moves the glyphs by about a point.
     float2 shift = (float2(valueNoise(q + 3.0), valueNoise(q + 11.0)) - 0.5) * 0.35;

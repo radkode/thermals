@@ -77,7 +77,7 @@ struct UpdraftReading: View {
 }
 
 /// Tints and bends whatever is below the tank's surface, moving with the field behind it.
-private struct Submerged: ViewModifier {
+struct Submerged: ViewModifier {
     let level: Double?
     @Environment(\.fieldMoment) private var moment
     @Environment(\.snapshotRendering) private var snapshotRendering
@@ -87,25 +87,26 @@ private struct Submerged: ViewModifier {
             if moment.moves, let clock = moment.clock {
                 TimelineView(.animation(minimumInterval: 1 / Updraft.Field.framesPerSecond)) { _ in
                     let shown = clock.shape.flatMap { $0.kind == .tank ? $0.level : nil } ?? level
-                    water(content, level: shown, seconds: clock.phase.seconds, bend: 7 + 3 * sin(clock.phase.seconds * 2.1))
+                    water(content, level: shown, seconds: clock.phase.seconds, slosh: clock.phase.slosh, bend: 7 + 3 * sin(clock.phase.seconds * 2.1))
                 }
             } else {
                 let seconds = moment.clock?.phase.seconds ?? (snapshotRendering ? Updraft.Field.snapshotTime : Updraft.Field.stillTime)
-                water(content, level: level, seconds: seconds, bend: 5)
+                water(content, level: level, seconds: seconds, slosh: moment.clock?.phase.slosh ?? 0, bend: 5)
             }
         } else {
             content
         }
     }
 
-    private func water(_ content: Content, level: Double, seconds: Double, bend: Double) -> some View {
+    private func water(_ content: Content, level: Double, seconds: Double, slosh: Double, bend: Double) -> some View {
         let tint = Updraft.waterReading.color
         return content.visualEffect { content, proxy in
             // The field's bounds in the number's own space: its bottom edge is the foot of the tank.
             let field = proxy.bounds(of: .named(Updraft.Field.space)) ?? .zero
             let waterline = field.maxY - level * Updraft.Field.tank(in: field.height)
             return content.layerEffect(
-                ShaderLibrary.updraftSubmerged(.float(waterline), .float(seconds), .float(bend), .color(tint)),
+                ShaderLibrary.updraftSubmerged(.float(waterline), .float(field.minX), .float(field.width),
+                                               .float(seconds), .float(slosh), .float(bend), .color(tint)),
                 maxSampleOffset: CGSize(width: 8, height: 8), isEnabled: !field.isEmpty)
         }
     }
