@@ -42,6 +42,12 @@ final class FieldClock {
         ticks += 1
         return time
     }
+
+    /// The field stopped drawing; the time until it starts again is not field time.
+    func hold() -> Double {
+        last = nil
+        return time
+    }
 }
 
 /// Text frames and inks collected while rendering, for measuring contrast against the field.
@@ -135,11 +141,12 @@ private struct FieldBackground: ViewModifier {
                 heat(level, uniforms, time: (snapshotRendering ? Updraft.Field.snapshotTime : Updraft.Field.stillTime) * figure.rate)
             } else {
                 TimelineView(.animation(minimumInterval: 1 / Updraft.Field.framesPerSecond, paused: mode != .live)) { context in
-                    heat(level, uniforms, time: mode == .live ? clock.advance(to: context.date, rate: figure.rate) : clock.time)
+                    heat(level, uniforms, time: mode == .live ? clock.advance(to: context.date, rate: figure.rate) : clock.hold())
                 }
                 .animation(.easeOut(duration: 0.6), value: mode)
             }
         } else {
+            let _ = clock.hold()
             Updraft.ground.color
         }
     }

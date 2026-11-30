@@ -64,10 +64,11 @@ struct UpdraftTests {
             (.calm(.tabs), CGRect(x: 20, y: 14, width: 40, height: 26)),
             (.source(weight: 0.5), CGRect(x: 100, y: 660, width: 44, height: 1)),
             (.calm(.tabs), CGRect(x: 70, y: 14, width: 60, height: 26)),
+            (.calm(CalmZone(id: 7, strength: 0.25)), CGRect(x: 10, y: 320, width: 20, height: 10)),
             (.calm(.footer), .zero),
             (.source(weight: 0), CGRect(x: 0, y: 0, width: 10, height: 10)),
         ], height: 700)
-        #expect(uniforms.calm == [20, 14, 130, 40, 0.12, 10, 300, 30, 310, 0.5])
+        #expect(uniforms.calm == [20, 14, 130, 40, 0.12, 10, 300, 30, 330, 0.25])
         #expect(uniforms.sources == [122, 40, 22, 0.5])
     }
 
@@ -79,7 +80,7 @@ struct UpdraftTests {
         #expect(uniforms.sources.count == Updraft.Field.maxSources * 4)
     }
 
-    @Test func clockMovesOnlyForNewFramesAndIgnoresGaps() {
+    @Test func clockMovesOnlyForNewFramesAndNotWhileHeld() {
         let clock = FieldClock()
         let start = Date(timeIntervalSinceReferenceDate: 0)
         let origin = clock.advance(to: start, rate: 1)
@@ -88,9 +89,13 @@ struct UpdraftTests {
         #expect(clock.ticks == 1, "The same frame must not count twice")
         let frame: Double = clock.advance(to: start.addingTimeInterval(1.0 / 30), rate: 0.5) - origin
         #expect(abs(frame - 0.5 / 30) < 1e-9)
+        let hitch: Double = clock.advance(to: start.addingTimeInterval(5), rate: 1) - origin
+        #expect(abs(hitch - frame - 0.1) < 1e-9, "A stalled frame must not jump the field forward")
+        let held: Double = clock.hold() - origin
         let reopened: Double = clock.advance(to: start.addingTimeInterval(3_600), rate: 1) - origin
-        #expect(abs(reopened - frame - 0.1) < 1e-9, "Time the popover spent closed must not reach the shader")
-        #expect(clock.ticks == 3)
+        #expect(held == hitch)
+        #expect(reopened == hitch, "Time the popover spent closed must not reach the shader")
+        #expect(clock.ticks == 4)
     }
 
     @Test func heatFigureIsCalmWhenCoolAndViolentWhenHot() {

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A patch of text the field thins behind. Views sharing an `id` are covered by one rectangle.
+/// A patch of text the field thins behind. Views sharing an `id` are covered by one rectangle, at the lowest strength among them.
 struct CalmZone: Hashable {
     let id: Int
     /// How much of the field remains behind the text, 0 to 1.
@@ -46,19 +46,20 @@ struct FieldUniforms: Equatable {
     var sources: [Float] = []
 
     init(marks: [(kind: FieldMark.Kind, frame: CGRect)], height: CGFloat) {
-        var zones: [CalmZone: CGRect] = [:]
+        var zones: [Int: (strength: Double, frame: CGRect)] = [:]
         for mark in marks {
             switch mark.kind {
             case let .calm(zone):
                 guard !mark.frame.isEmpty else { continue }
-                zones[zone] = zones[zone]?.union(mark.frame) ?? mark.frame
+                let known = zones[zone.id]
+                zones[zone.id] = (min(zone.strength, known?.strength ?? 1), known?.frame.union(mark.frame) ?? mark.frame)
             case let .source(weight):
                 guard weight > 0, sources.count < Updraft.Field.maxSources * 4 else { continue }
                 sources += [Float(mark.frame.midX), Float(height - mark.frame.minY), Float(mark.frame.width / 2), Float(weight)]
             }
         }
-        for (zone, frame) in zones.sorted(by: { $0.key.id < $1.key.id }).prefix(Updraft.Field.maxCalmZones) {
-            calm += [Float(frame.minX), Float(frame.minY), Float(frame.maxX), Float(frame.maxY), Float(zone.strength)]
+        for (_, zone) in zones.sorted(by: { $0.key < $1.key }).prefix(Updraft.Field.maxCalmZones) {
+            calm += [Float(zone.frame.minX), Float(zone.frame.minY), Float(zone.frame.maxX), Float(zone.frame.maxY), Float(zone.strength)]
         }
     }
 }
