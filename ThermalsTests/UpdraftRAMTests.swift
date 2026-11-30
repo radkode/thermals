@@ -101,6 +101,45 @@ extension UpdraftTests {
         }
     }
 
+    @Test func numberFollowsTheWaterDownAndThenStops() async throws {
+        let clock = FieldClock()
+        func view(_ level: Double) -> AnyView {
+            AnyView(Color.white.frame(width: 200, height: 100).modifier(Submerged(level: level))
+                .environment(\.fieldMoment, FieldMoment(clock: clock, moves: true))
+                .frame(width: 400, height: 700).coordinateSpace(.named(Updraft.Field.space)))
+        }
+        func frames(in seconds: Double) async throws -> Int {
+            let before = clock.follows
+            try await Task.sleep(for: .seconds(seconds))
+            return clock.follows - before
+        }
+        let host = NSHostingView(rootView: view(0.9))
+        let window = NSWindow(contentRect: CGRect(x: 80, y: 80, width: 400, height: 700), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.orderFrontRegardless()
+        defer { window.close() }
+        // Water that drops a second after the popover opens, and water that has stood high for a while.
+        for high in [1.0, 4.0] {
+            host.rootView = view(0.9)
+            let following = try await frames(in: high)
+            #expect(following >= 5, "A number in the water must follow it, after \(high) s")
+
+            host.rootView = view(0.3)
+            let falling = try await frames(in: 1)
+            #expect(falling >= 5, "The number must follow the water until it has fallen away, after \(high) s")
+
+            // It keeps changing a little, as it does at every reading.
+            for step in 1...8 {
+                host.rootView = view(0.3 + Double(step) / 1_000)
+                try await Task.sleep(for: .milliseconds(500))
+            }
+            host.rootView = view(0.31)
+            let late = try await frames(in: 1)
+            #expect(late <= 2, "Small changes out of reach must not keep the number animating, after \(high) s, got \(late) frames")
+        }
+    }
+
     @Test func tintFollowsATiltedSurface() throws {
         let clock = FieldClock()
         var date = Date(timeIntervalSinceReferenceDate: 0)
