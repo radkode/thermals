@@ -79,15 +79,24 @@ struct UpdraftReading: View {
 /// Tints and bends whatever is below the tank's surface, moving with the field behind it.
 struct Submerged: ViewModifier {
     let level: Double?
+    /// The level before the last change, until the surface has moved off it.
+    @State private var settled: Double?
     @Environment(\.fieldMoment) private var moment
     @Environment(\.snapshotRendering) private var snapshotRendering
 
     func body(content: Content) -> some View {
         if let level {
+            let reaches = max(level, settled ?? level) >= Updraft.Field.numberReach
             if moment.moves, let clock = moment.clock {
-                TimelineView(.animation(minimumInterval: 1 / Updraft.Field.framesPerSecond)) { _ in
+                // Paused rather than removed, so the number keeps its identity as the water comes and goes.
+                TimelineView(.animation(minimumInterval: 1 / Updraft.Field.framesPerSecond, paused: !reaches)) { _ in
                     let shown = clock.shape.flatMap { $0.kind == .tank ? $0.level : nil } ?? level
                     water(content, level: shown, seconds: clock.phase.seconds, slosh: clock.phase.slosh, bend: 7 + 3 * sin(clock.phase.seconds * 2.1))
+                }
+                .task(id: level) {
+                    // Longer than the level takes to ease and the slosh to settle.
+                    try? await Task.sleep(for: .seconds(3))
+                    if !Task.isCancelled { settled = level }
                 }
             } else {
                 let seconds = moment.clock?.phase.seconds ?? (snapshotRendering ? Updraft.Field.snapshotTime : Updraft.Field.stillTime)

@@ -89,6 +89,18 @@ extension UpdraftTests {
         #expect(try !tinted(10), "A low one covers none of it")
     }
 
+    @Test func numberOnlyFollowsWaterThatCanReachIt() {
+        // The number ends 173 points down: the shell's 40, a gap of 6, and its own height.
+        let foot: Double = Updraft.Field.rim - 8 + 6 + UpdraftReading.height
+        #expect(abs(foot - 173) < 0.1)
+        for height in [520.0, 577, 705, 805] {
+            let tank: Double = Updraft.Field.tank(in: height)
+            // Slosh lifts an end by up to 16 points and the swell by up to 2.3.
+            let lowest: Double = (height - foot - 16 - 2.3) / tank
+            #expect(Updraft.Field.numberReach < lowest, "At \(height) points the surface reaches the number from \(lowest)")
+        }
+    }
+
     @Test func tintFollowsATiltedSurface() throws {
         let clock = FieldClock()
         var date = Date(timeIntervalSinceReferenceDate: 0)

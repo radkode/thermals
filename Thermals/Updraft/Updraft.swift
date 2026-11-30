@@ -134,5 +134,9 @@ enum Updraft {
         static let tabsHeight = 26.0
 
         static func tank(in height: CGFloat) -> Double { max(0, height - rim) }
+
+        /// The lowest level whose surface can touch the large number, at its highest slosh, in the shortest popover.
+        /// Below it the number does not need to follow the water.
+        static let numberReach = 0.65
     }
 }
