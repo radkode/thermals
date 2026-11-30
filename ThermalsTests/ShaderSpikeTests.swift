@@ -84,6 +84,17 @@ struct ShaderSpikeTests {
 
     // MARK: Question 2, snapshots
 
+    /// Always on, so one CI run says whether the runner draws shader effects offscreen.
+    @Test func runnerDrawsShadersOffscreen() throws {
+        let probe = try rendered(ShaderProbeView())
+        let low = pixel(probe, 64, 32), high = pixel(probe, 192, 96)
+        record("CI ImageRenderer probe (64,32)=\(low) (192,96)=\(high)")
+        #expect(high[0] - low[0] > 60 && high[1] - low[1] > 60 && low[2] - high[2] > 60, "probe (64,32)=\(low) (192,96)=\(high)")
+        let layer = ink(try rendered(ShaderTextView(effect: .layer))), plain = ink(try rendered(ShaderTextView(effect: .none)))
+        record("CI ImageRenderer text plain=\(plain) layer=\(layer)")
+        #expect(plain.red > 0 && layer.red == 0 && layer.blue > 0, "layerEffect must recolour the ink: plain=\(plain) layer=\(layer)")
+    }
+
     @Test(.enabled(if: directory != nil))
     func imageRendererDrawsColorEffect() throws {
         let bitmap = try rendered(ShaderProbeView())
