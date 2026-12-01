@@ -231,19 +231,41 @@ extension UpdraftTests {
         #expect(try chart(missing: 60..<121) < 0.006, "Neither the line nor its fill may cross missing readings")
     }
 
+    @Test func laterOutlierDoesNotRecolorEarlierReadings() throws {
+        let end = PreviewMonitors.referenceDate
+        func color(outlier: Bool) throws -> [Double] {
+            var values = stride(from: 180.0, through: 12, by: -6).map { TimedValue(date: end.addingTimeInterval(-$0), value: 80) }
+            values.append(TimedValue(date: end, value: outlier ? 104 : 80))
+            let view = UpdraftHistory(values: values, state: .available(end), name: "Test", ramp: Updraft.heat,
+                                      position: { HeatLevel(celsius: $0).position }, span: 22, range: { _ in "" })
+                .frame(width: 400).background(Updraft.ground.color).environment(\.readingDate, end)
+            // The line's own color is the most saturated pixel of its first third.
+            return try #require(pixels(render(view), in: CGRect(x: 20, y: 0, width: 110, height: UpdraftHistory.height))
+                .max { $0.max()! - $0.min()! < $1.max()! - $1.min()! })
+        }
+        let plain = try color(outlier: false), beside = try color(outlier: true)
+        #expect(plain.max()! - plain.min()! > 0.5, "80 degrees must be drawn in a saturated color")
+        #expect(zip(plain, beside).allSatisfy { abs($0 - $1) < 0.06 }, "\(plain) became \(beside)")
+    }
+
+    @Test func chartIsWholeWhileTheBoardScrolls() throws {
+        // White pixels past the content's right edge: the half of the newest reading's dot that bleeds over it.
+        func bleed(_ height: CGFloat) throws -> Int {
+            let drawn = try render(popover(PreviewMonitors.cool(), .heat, height: height))
+            return pixels(drawn, in: CGRect(x: 380, y: 225, width: 6, height: 75)).filter { $0.allSatisfy { $0 > 0.8 } }.count
+        }
+        let whole = try bleed(768), scrolled = try bleed(520)
+        #expect(whole > 20)
+        #expect(scrolled == whole, "The dot keeps \(scrolled) of its \(whole) outer pixels when the board scrolls")
+    }
+
     // MARK: Sampling
 
-    @Test func onlyTheNewHeatBoardSamplesTheProcessList() {
-        func sampling(_ board: BoardKind?, _ updraft: Bool) -> [Bool] {
-            let sampling = BoardSampling(board, updraft: updraft)
-            return [sampling.processes, sampling.heatActivity, sampling.appMemory]
-        }
-        #expect(sampling(.heat, false) == [false, true, false], "The shipped HEAT must sample what it does today")
-        #expect(sampling(.heat, true) == [true, false, false])
-        for updraft in [false, true] {
-            #expect(sampling(.cpu, updraft) == [true, false, false])
-            #expect(sampling(.ram, updraft) == [false, false, true])
-            #expect(sampling(nil, updraft) == [false, false, false], "Nothing is sampled while the popover is closed")
-        }
+    @Test func eachBoardSamplesOnlyWhatItShows() {
+        func sampling(_ board: BoardKind?) -> [Bool] { [BoardSampling(board).processes, BoardSampling(board).appMemory] }
+        #expect(sampling(.heat) == [true, false])
+        #expect(sampling(.cpu) == [true, false])
+        #expect(sampling(.ram) == [false, true])
+        #expect(sampling(nil) == [false, false], "Nothing is sampled while the popover is closed")
     }
 }

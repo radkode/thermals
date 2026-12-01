@@ -4,11 +4,10 @@ import Testing
 
 struct HeatActivityTests {
     @Test func idleBackgroundDoesNotRequireProcessScans() {
-        #expect(!HeatActivity.shouldSample(celsius: 45, pressure: .nominal, trend: .steady, visible: false))
-        #expect(HeatActivity.shouldSample(celsius: 45, pressure: .nominal, trend: .steady, visible: true))
-        #expect(HeatActivity.shouldSample(celsius: 76, pressure: .nominal, trend: .steady, visible: false))
-        #expect(HeatActivity.shouldSample(celsius: 55, pressure: .nominal, trend: .rising, visible: false))
-        #expect(HeatActivity.shouldSample(celsius: nil, pressure: .serious, trend: nil, visible: false))
+        #expect(!HeatActivity.shouldSample(celsius: 45, pressure: .nominal, trend: .steady))
+        #expect(HeatActivity.shouldSample(celsius: 76, pressure: .nominal, trend: .steady))
+        #expect(HeatActivity.shouldSample(celsius: 55, pressure: .nominal, trend: .rising))
+        #expect(HeatActivity.shouldSample(celsius: nil, pressure: .serious, trend: nil))
     }
 
     @Test func oldAndFutureActivityIsNotPresentedAsCurrent() {

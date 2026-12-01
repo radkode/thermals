@@ -1,21 +1,36 @@
 ---
 name: Thermals
-description: A split-flap concourse departure board for the Mac's heat, in the menu bar.
+description: A near-black optical field with one luminous figure per reading, opened from the menu bar.
 colors:
-  steel-frame: "#2A2D31"
-  flap-black: "#0B0B0D"
-  flap-top: "#242529"
-  flap-bottom: "#1B1C1F"
-  lens: "#1E1F23"
-  steel-mid: "#5B5E63"
-  steel-light: "#A7AAAF"
-  letter-white: "#F2F2F2"
-  amber: "#FFB000"
-  burn-red: "#FF7073"
+  ground: "#06080B"
+  ink: "#F4F5F6"
+  on-fill: "#0B0C0E"
+  unlit: "#5B5E63"
   heat-cool: "#6F9CC8"
   heat-warm: "#DCE6EE"
   heat-warm-high: "#FFE3A3"
-  heat-burn-edge: "#FF8355"
+  heat-hot: "#FFB000"
+  heat-burn-edge: "#FF7030"
+  heat-max: "#FF4038"
+  volt-idle: "#968CFF"
+  volt-mid: "#C8BEFF"
+  volt-full: "#F5F2FF"
+  volt-field-idle: "#5C4DF2"
+  volt-field-mid: "#B8A8FF"
+  volt-field-full: "#F2EDFF"
+  water-low: "#78AAEB"
+  water-high: "#CDE4FF"
+  water-reading: "#A9CDF5"
+  water-deep: "#0A1C40"
+  water-lit: "#5494EB"
+  pressure-warn: "#FFB000"
+  pressure-critical: "#FF7073"
+  menubar-dark-cool: "#6F9CC8"
+  menubar-dark-warm: "#DCE6EE"
+  menubar-dark-warm-high: "#FFE3A3"
+  menubar-dark-hot: "#FFB000"
+  menubar-dark-burn-edge: "#FF8355"
+  menubar-dark-max: "#FF7073"
   menubar-light-cool: "#2E6299"
   menubar-light-warm: "#4A5560"
   menubar-light-warm-high: "#8A6400"
@@ -23,26 +38,46 @@ colors:
   menubar-light-burn-edge: "#B8360F"
   menubar-light-max: "#B3141A"
 typography:
-  display:
-    fontFamily: "Barlow Condensed SemiBold"
-    fontSize: "50pt"
-    fontWeight: 600
-    letterSpacing: "normal"
+  hero:
+    fontFamily: "SF Pro Display"
+    fontSize: "138pt"
+    fontWeight: 100
+    letterSpacing: "-4.83pt"
+    fontFeature: "tnum"
   title:
-    fontFamily: "Barlow Condensed SemiBold"
-    fontSize: "15pt"
+    fontFamily: "SF Pro Display"
+    fontSize: "30pt"
+    fontWeight: 300
+    letterSpacing: "-0.6pt"
+  body:
+    fontFamily: "SF Pro Text"
+    fontSize: "13pt"
+    fontWeight: 500
+    letterSpacing: "normal"
+    fontFeature: "tnum"
+  caption:
+    fontFamily: "SF Pro Text"
+    fontSize: "12pt"
+    fontWeight: 400
+    letterSpacing: "normal"
+    fontFeature: "tnum"
+  label:
+    fontFamily: "SF Pro Text"
+    fontSize: "11pt"
     fontWeight: 600
     letterSpacing: "normal"
-  label:
-    fontFamily: "Barlow Condensed Medium"
-    fontSize: "11pt"
-    fontWeight: 500
-    letterSpacing: "1.6pt"
-  readout:
-    fontFamily: "Barlow Condensed Medium"
-    fontSize: "12pt"
-    fontWeight: 500
-    letterSpacing: "1.2pt"
+    fontFeature: "tnum"
+  micro:
+    fontFamily: "SF Pro Text"
+    fontSize: "10pt"
+    fontWeight: 400
+    letterSpacing: "normal"
+    fontFeature: "tnum"
+  tiny:
+    fontFamily: "SF Pro Text"
+    fontSize: "9pt"
+    fontWeight: 400
+    letterSpacing: "-0.3pt"
     fontFeature: "tnum"
   menubar:
     fontFamily: "Barlow Condensed SemiBold"
@@ -51,253 +86,210 @@ typography:
     letterSpacing: "0.4pt"
     fontFeature: "tnum"
 rounded:
-  lens: "1pt"
-  cell-row: "1.5pt"
-  housing-row: "2.5pt"
-  cell-hero: "3pt"
-  housing-hero: "5pt"
-  panel: "5pt"
+  option: "6pt"
+  track: "8pt"
+  bar: "2.5pt"
+  pill: "999pt"
 spacing:
-  cell-row: "1.5pt"
-  cell-hero: "3pt"
-  row: "3pt"
-  lamp-gap: "5pt"
-  column: "6pt"
-  panel: "8pt"
-  tab: "10pt"
-  section: "14pt"
-  frame: "14pt"
+  frame-vertical: "14pt"
+  frame-horizontal: "20pt"
+  section: "22pt"
+  heading: "6pt"
+  row: "23pt"
+  bar-row: "25pt"
+  setting-row: "40pt"
 components:
   popover:
-    backgroundColor: "{colors.steel-frame}"
-    padding: "14pt"
+    backgroundColor: "{colors.ground}"
+    padding: "14pt 20pt"
     width: "400pt"
-  flap-strip-row:
-    backgroundColor: "{colors.flap-black}"
-    textColor: "{colors.letter-white}"
-    typography: "{typography.title}"
-    rounded: "{rounded.housing-row}"
-    padding: "1.5pt"
-  flap-cell-row:
-    backgroundColor: "{colors.flap-top}"
-    rounded: "{rounded.cell-row}"
-    width: "11.5pt"
-    height: "19pt"
-  flap-strip-hero:
-    backgroundColor: "{colors.flap-black}"
-    typography: "{typography.display}"
-    rounded: "{rounded.housing-hero}"
-    padding: "3pt"
-  flap-cell-hero:
-    backgroundColor: "{colors.flap-top}"
-    rounded: "{rounded.cell-hero}"
-    width: "38pt"
-    height: "58pt"
-  board-panel:
-    backgroundColor: "{colors.flap-black}"
-    rounded: "{rounded.panel}"
-    padding: "8pt"
-  column-label:
-    textColor: "{colors.steel-light}"
-    typography: "{typography.label}"
-  flap-tab:
-    backgroundColor: "{colors.flap-black}"
-    textColor: "{colors.steel-light}"
-    typography: "{typography.title}"
-    rounded: "{rounded.housing-row}"
-  flap-tab-selected:
-    textColor: "{colors.letter-white}"
-  lamp:
-    backgroundColor: "{colors.lens}"
-    size: "6pt"
-  lamp-lit-tab:
-    backgroundColor: "{colors.amber}"
-    size: "6pt"
-  quit-button:
-    backgroundColor: "{colors.flap-black}"
-    textColor: "{colors.letter-white}"
-    typography: "{typography.title}"
-    rounded: "{rounded.housing-row}"
-  quit-button-hover:
-    textColor: "{colors.amber}"
+  reading:
+    textColor: "{colors.ink}"
+    typography: "{typography.hero}"
+  tab:
+    textColor: "{colors.ink}"
+    typography: "{typography.body}"
+    padding: "5pt 8pt"
+  row:
+    textColor: "{colors.ink}"
+    typography: "{typography.body}"
+    height: "23pt"
+  bar-row:
+    textColor: "{colors.ink}"
+    typography: "{typography.body}"
+    height: "25pt"
+  pill:
+    textColor: "{colors.ink}"
+    typography: "{typography.caption}"
+    rounded: "{rounded.pill}"
+    padding: "2pt 12pt"
+  segmented-control:
+    textColor: "{colors.ink}"
+    typography: "{typography.caption}"
+    rounded: "{rounded.track}"
+    padding: "2pt"
+  segmented-control-selected:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.on-fill}"
+    rounded: "{rounded.option}"
+    padding: "4pt 10pt"
 ---
 
 # Design System: Thermals
 
 ## Overview
 
-**Creative North Star: "The Concourse Departure Board"**
+**Creative North Star: "Updraft"**
 
-Thermals is a rail concourse departure board where sensors, cores and processes are departures. Readings use matte split-flap cells inside black housings mounted on a steel frame. Barlow Condensed capitals carry measurements and labels; short mixed-case notes explain units, source limitations and recovery. All history charts use the full blue-to-red ramp to show magnitude. CPU/RAM history colors do not assert OS pressure. Other utilization readings use the blue-to-pale-sodium portion; explicit pressure labels communicate warnings.
+A thermal is a column of rising warm air, and the popover is one. Each board shows its reading as the physical thing it is: heat rises, current strikes, memory fills. A near-black optical field carries one luminous figure that climbs from what causes the reading to the reading itself. Type is SF, set straight on the field, with hairlines and no cards. Calm means low, violent means high, and names and numbers stay exact.
 
-The board is dense and ordered the way a real departures board is. Rows hold their position (sensors by natural order of their board label, cores P1.. then E1..) so the eye can return to the same slot; only the user's processes are ranked, and they slide to their new rank rather than jumping. The popover is a fixed 400pt wide and each board uses its natural height, capped by the current screen’s visible height minus 32pt. Oversized host proposals must not stretch it. Only genuine overflow scrolls, with tabs and footer kept reachable. The board is always rendered dark, regardless of system appearance; only the menu bar reading adapts to a light scheme.
-
-This world was chosen by the owner over a liquid-crystal strip. It refuses the stock stats popover (gauges, rings, system-gray list rows) and refuses gamer RGB: no rainbow cycling, no neon, no glow beyond a lit lamp.
+The popover is always dark and 400pt wide. Each board uses its natural height, up to the screen's visible height minus 32pt. The menu bar reading, the app icon and thermals.dev keep the split-flap look they had before this popover. The owner chose this direction on 2026-11-28 and 2026-11-29. [docs/redesign](./docs/redesign/README.md) holds the interactive prototype, the rules found while building it and where the app differs from it.
 
 **Key Characteristics:**
-- Split-flap cells for every value; steel column labels name the data.
-- One shared palette with distinct temperature, utilization and OS-pressure meanings.
-- Fixed row order; only processes rank, and they animate to their new place.
-- CPU temperature reference bands use COOL, WARM, HOT and BURN; utilization uses LOW, MOD and HIGH.
-- Steel frame, black housings, matte flaps; no cards, no translucency, no system materials inside the board.
+- One figure per board: a plume on HEAT, a storm on CPU, a tank on RAM. Settings has none.
+- The figure is the reading. Its light, speed or level follows the number, and its sources are the real causes.
+- Each board has its own color: the heat ramp for temperature, violet for load, blue for memory. Pressure has its own inks everywhere.
+- Text contrast is at least 4.5:1 against the rendered field, measured from pixels in tests.
+- Missing readings show a quiet rule and words, never a guess.
 
 ## Colors
 
-A near-black and steel board uses steel blue, letter white and pale sodium for utilization, with amber, orange and red reserved for temperature and OS pressure warnings.
+A near-black ground, one ink at several opacities, and a color family for each board. Popover colors live only in `Updraft` (`Thermals/Updraft/Updraft.swift`), and the shaders receive them as arguments. Menu bar and icon colors live only in `Board` (`Thermals/Board/Board.swift`).
 
 ### Primary
-- **The Heat Gradient** (stops at 0, 1/3, 0.55, 2/3, 0.85 and 1): `Board.heat` interpolates steel blue, frost, pale sodium, amber, orange and red. Temperature uses the full ramp. `Board.usage` maps normalized utilization into 0...0.55. Small critical text uses #FF7073; the BURN edge is #FF8355. Both clear 4.5:1 against either flap leaf.
-- **Menu Bar Light Ramp** (`menubar-light-*`, same six positions): a darker parallel ramp used only when the menu bar is in light appearance, so the reading keeps contrast on a pale bar.
+- **The Heat Ramp** (`heat-*`): blue, frost, pale sodium, amber, orange and red, at 0, 1/3, 0.55, 2/3, 0.85 and 1. `HeatLevel` places a temperature on it. It colors the plume, the degree mark, the history line and CPU die temperatures. Process and app values use only its cool part.
+- **The Menu Bar Ramps** (`menubar-dark-*`, `menubar-light-*`): the same six positions, with their own colors for dark and light menu bars. The dark ramp differs from the popover's at its two hottest stops.
 
 ### Secondary
-- **Departure Amber** (`amber`): beyond the HOT stop, it is the selection lamp on flap tabs, the hover ink on Quit, and the SERIOUS pressure ink. It is the board's one interface accent.
-- **Burn Red** (`burn-red`): the top of the gradient and the CRITICAL pressure ink.
+- **Volt** (`volt-*`): violet to white for load. The storm's light is the deeper `volt-field-*`.
+- **Water** (`water-*`): pale blue for the memory history, `water-reading` for the number underwater, and `water-deep` and `water-lit` for the tank.
+- **Pressure** (`pressure-warn`, `pressure-critical`): amber for serious or warn, and red for critical. Other pressure states use primary ink. The bubbles in the tank have their own amber and red.
 
 ### Neutral
-- **Steel Frame** (`steel-frame`): popover background; the mounting the housings sit on.
-- **Flap Black** (`flap-black`): strip housings, board panels, cell hinge line.
-- **Flap Top / Flap Bottom** (`flap-top`, `flap-bottom`): the two leaves of every cell, each a soft vertical gradient so the lower leaf reads slightly recessed.
-- **Lens** (`lens`): an unlit lamp and an unlit meter lens.
-- **Steel Mid** (`steel-mid`): panel hairline border (at 45% opacity) and the axle pins on hero cells.
-- **Steel Light** (`steel-light`): column labels, unselected tab text, sensor and process names below BURN, placeholder values, NOMINAL pressure, and the neutral UNMEASURED EST row.
-- **Letter White** (`letter-white`): selected tab text, FAIR pressure, the default flap ink, the lamp-meter range readout.
+- **Ground** (`ground`): the field's background.
+- **Ink** (`ink`): primary at 100%, secondary at 86%, tertiary at 64%, hairlines at 12%, and the track behind a segmented control at 8%.
+- **On Fill** (`on-fill`): dark text on a selected option.
+- **Unlit** (`unlit`): process bars while there is no temperature.
 
 ### Named Rules
-**The One Gradient Rule.** Reading colors come from Board. All history charts use `heat`, with the full palette representing magnitude on their fixed axes. CPU/RAM history red means high utilization, not a pressure alarm. Other utilization readings use `usage` (the first 55% of the ramp); pressure labels retain their explicit warning semantics.
+**The Figure Is The Reading Rule.** Nothing in the field is decoration. The plume rises from the process rows, every bolt starts at a core, and the surface stands at the memory in use. A stale figure stops and loses its color. A missing reading turns the figure off.
 
-**The Derived Is Neutral Rule.** An aggregate the app derives rather than measures (UNMEASURED EST) is shown in steel light with an unlit lamp and an empty STATUS. It is never banded with per-process thresholds.
+**The One Color Per Board Rule.** A color family belongs to one kind of reading. High load is brighter violet, never amber or red.
 
-**The Unscaled Is Neutral Rule.** A reading with no scale shared across Macs (system POWER and GPU in watts: an Air peaks near 20 W, a Max past 100 W) is inked letter white, never placed on the heat gradient, since the same watts would mean different heat on different chips.
+**The Pressure Is A State Rule.** Thermal and memory pressure come from macOS, so they use fixed inks and never a ramp. On RAM, pressure is also the boil. The level only says how full the memory is.
 
-**The Always Colored Rule.** Menu-bar values remain non-template colored images in both appearances. OS serious/critical pressure adds an explicit warning in every menu mode and raises temperature ink even when the temperature is unavailable. A stale selected source is withheld and marked with a question mark.
+**The Derived Is Neutral Rule.** A value the app derives, such as unmeasured CPU work, uses tertiary ink and disappears with the sample it came from.
 
-**The Pressure Is A State Rule.** Thermal and memory pressure are discrete OS states, not readings, so they use fixed inks, not the gradient: thermal NOMINAL steel light, FAIR letter white, SERIOUS amber, CRITICAL burn red; memory NORMAL steel light, WARN amber, CRITICAL burn red.
+**The Unscaled Is Neutral Rule.** Power and GPU watts use primary ink, because the same watts mean different heat on different chips.
+
+**The Always Colored Rule.** Menu bar values stay colored in both appearances. Serious or critical pressure adds a warning in every menu bar mode and raises the color of the temperature there, even when the temperature is missing. A stale reading is withheld and marked with a question mark.
 
 ## Typography
 
-**Display Font:** Barlow Condensed SemiBold (bundled)
-**Label Font:** Barlow Condensed Medium (bundled)
+**Popover Font:** SF, the system font, with tabular digits
 **Menu Bar Font:** Barlow Condensed SemiBold (bundled), 15pt with tabular digits
 
-**Character:** A condensed industrial grotesque in capitals, the voice of transit signage; the cell grid, not the font, carries the rhythm. The menu bar reading uses the same face at 15pt, sized so its cap height matches the 13pt system text around it; it is rendered to an image so it keeps both the face and its heat color.
+**Character:** A very large, thin number and small, exact text. The number is light enough for the figure to show through it.
 
 ### Hierarchy
-- **Display** (SemiBold 600, 50pt in 38 x 58pt cells): the hero reading on each board (CPU DIE on HEAT, CPU LOAD on CPU).
-- **Title** (SemiBold 600, 15pt in 11.5 x 19pt cells): every row value, name, status, stat, tab and the update clock.
-- **Readout** (Medium 500, 12pt, 1.2pt tracking, tabular digits): the lamp meter's low to high range.
-- **Label** (Medium 500, 11pt, 1.6pt tracking, uppercase, steel light): column and stat labels. Explanatory notes use Medium 500 at 14pt, mixed case, wrapping to the viewport.
-- **Menu bar** (SemiBold 600, 15pt, 0.4pt tracking, tabular digits): the reading in the menu bar only.
+- **Hero** (Thin, 138pt, -3.5% tracking, 92% line height): the board's reading. The degree mark is Light at 42% of that size. "%" and "GB" are Medium at 20%.
+- **Title** (Light, 30pt, -2% tracking): the Settings title.
+- **Body** (Medium and SemiBold, 13pt): tabs, row names, values and side readings.
+- **Caption** (Regular to SemiBold, 12pt): the caption by the number, notes, the footer, segmented controls and outlined buttons.
+- **Label** (Regular and SemiBold, 11pt): section titles, the chart's axis, core loads, and the session receipt in SF Mono.
+- **Micro** (Regular and SemiBold, 10pt): core names, and core loads above 14 cores. Names then drop to 9pt. Above 18 cores, group summaries replace both.
 
 ### Named Rules
-**The Cell Is The Unit Rule.** Measurements use fixed flap cells, uppercase and right-aligned; names are left-aligned. Truncated names end in an ellipsis and expose their full text on hover and to accessibility. Numeric overflow shows hashes, never a smaller-looking prefix; fan RPM has five cells for the supported 20,000 RPM maximum.
+**The Legible Over Light Rule.** Text is at least 4.5:1 against the rendered field behind it. The field thins behind text (`calm`), small text near the field gets a soft dark shadow, and the large number stands on a tight dark edge (`glyphEdge`). Color text with `ink`, because the contrast tests measure only that text.
 
-**The Two Sizes Rule.** Flap text comes in exactly two sizes, hero and row. Hierarchy beyond that comes from position and heat color, not new sizes.
+**The Sentence Case Rule.** Popover text uses sentence case. Long process and sensor names lose their middle rather than their end, so apps with the same first words stay distinct.
 
 ## Layout
 
-A 400pt-wide shell has a 14pt frame and section gaps. The selected board uses its natural height, limited only by the current screen visible height minus 32pt. Normal readings stay fully visible whenever they fit. Overflow uses one scrolling content viewport with board tabs, available-update action and footer outside it. Only the selected board exists. Settings replaces the readings, with Back and Cmd-comma to return; Escape returns from Settings or dismisses the panel. Settings holds menu mode, units, sample interval, heat alerts and login items. Its heading pairs SETTINGS with the running version/build in the same label style, adding no row or panel height. Footer freshness is age since the selected board's last successful reading, not time since a timer fired.
+The insets are 14pt at the top and bottom and 20pt at the sides. From the top: the tabs and the Settings button, the board, an update row when there is one, and the footer under a hairline. A board starts with its number, then its side readings. HEAT's caption is centered between them.
 
-Each board opens with its hero and contextual stats, followed by source notices and compact units guidance, then a lamp meter and panels. HEAT's contextual stats are a 2x2 grid: POWER and LOAD, then GPU directly under POWER (so it reads as part of the power figure) beside PRESSURE. Detailed definitions use help text rather than paragraphs between readings. CPU shows its top five processes before the two core platforms. RAM states used and installed GB, OS pressure, the five memory parts, and up to ten apps. HEAT links directly to CPU for attribution. Panels pad 8pt; rows stack 3pt apart. Names use 16 cells for sensors and 15 for processes/apps, with flexible spacing before fixed numeric/status columns so rows fit with persistent native scrollbars.
+- **HEAT:** history, then fans, power source and today's peak. Next are the five busiest processes with their bars, with a link to CPU. Last come all sensors, heat episodes and the work session, which open in place.
+- **CPU:** the cores sit directly under the reading, so nothing else is in the bolt's path. History follows, then the five busiest processes and the unmeasured estimate.
+- **RAM:** history, the five kinds of memory, and up to ten apps.
+- **Settings:** replaces the board. It has the title and version, then one 40pt row per setting, with its notes underneath.
 
-**The Fixed Platform Rule.** Measured rows keep a fixed order: sensors by board label, cores P1.. then E1.., memory parts APP to FREE. Rows never re-sort by value; ranked rows that jump were rejected.
+Rows are 23pt tall, or 25pt with a bar. Section titles have 22pt above and 6pt below.
 
-**The Still Footer Rule.** The shell fits the selected content instead of measuring every board. Only content that exceeds the available screen height scrolls; navigation, updates and footer remain reachable. No blank filler rows or nested sensor/app scrolling. Changing boards or opening Settings resets the content scroll position and stops irrelevant process/footprint sampling.
+### Named Rules
+**The Fits A Laptop Rule.** HEAT, CPU and Settings fit within 736pt, even with 48 cores or every Settings note showing. HEAT's sections start closed. RAM fits 736pt with six apps and 836pt with ten. When content is too tall, only the middle scrolls, and the tabs, update row and footer stay put. Open sections stay open.
+
+**The Steady Height Rule.** Process lists, and RAM's app list during its first scan, keep room for every row while their first sample is taken. This keeps the popover from growing a moment after it opens.
+
+**The Fixed Order Rule.** Sensors, cores and kinds of memory never sort by value. Processes and apps do, and their rows slide to their new places.
 
 ## Elevation & Depth
 
-Flat by construction: depth comes from material layering (steel frame, black housing, two-tone flap leaves, a dark hinge line) rather than shadow. The only shadow in the system is a lit lamp's glow.
-
-### Shadow Vocabulary
-- **Lamp glow** (lamp color at 70% opacity, 3pt radius, 0.5pt y offset): on lit lamps only; unlit lamps carry none.
+Depth comes from light in the field, not from surfaces. There are no cards, materials or drop shadows behind panels. Dark shadows and edges only keep text and the history line readable.
 
 ### Named Rules
-**The Housing Not Shadow Rule.** Separation is a black housing or a panel with a 1pt steel-mid hairline at 45%; never a drop shadow, blur or vibrancy material inside the board.
+**The Field Behind Everything Rule.** The field fills the whole popover behind the content. No control covers it except the segmented controls' tracks and the active Settings button's fill.
 
 ## Shapes
 
-Small, mechanical radii that scale with the part: 1pt on meter lenses and load-bar lamps, 1.5pt on row cells, 2.5pt on row housings, 3pt on hero cells, 5pt on hero housings and board panels. Lamps are 6pt circles. Hero cells carry two 2.5 x 6pt steel axle pins at the hinge and a 2pt hinge line; row cells carry a 0.5pt hinge at 55%.
+Bars are 5pt capsules, and cores are capsules 5pt tall and 6pt wide, or 4pt wide above 18 cores. Outlined buttons are capsules with a 28% ink border, or 60% on hover. A segmented control has an 8pt outer radius and 6pt options. The active Settings button has a 6pt radius. The history line is 1.6pt over a 5pt dark edge.
 
 ## Components
 
-### Flap Strip (signature)
-A housed row of split-flap cells. **Shape:** flap-black housing, padding equal to the cell spacing. **Ink:** letter white by default, steel light for names and placeholders, heat gradient for values and STATUS. **Motion:** when a character changes, the upper leaf falls (ease-in 0.08s) and the lower leaf rises (ease-out 0.1s), cascading 28ms per cell left to right. With Reduce Motion the character swaps instantly.
+### Field
+Three Metal shaders in `Updraft.metal`, hosted by `fieldBackground`. They draw at 30 frames per second while the popover is open and its reading is live. They draw no frames while it is closed or stale, and one still frame under Reduce Motion. A live figure eases to each new reading in about a second. Motion is added up over time, so a change in speed never makes a figure jump, and figures never morph into each other.
 
-### Lamp
-6pt circle. Unlit, a dark lens. Temperature lamps light from HOT up in the heat ramp. Utilization lamps mark HIGH in the restricted usage ramp. Tab lamps light amber for selection.
+- **Plume (HEAT):** warm threads rise from the process bars, wider and stronger from busier processes. Temperature sets their color, speed and turbulence. Until processes are sampled, the plume rises from a single point.
+- **Storm (CPU):** a bolt climbs from each core, as bright as its load. The bolts join 100pt up and strike the number. An idle core keeps a faint bolt. The joined channel is equally bright whatever the number of cores.
+- **Tank (RAM):** the popover is the installed memory, with a mark on the wall every tenth. Cached memory is mist above the surface. Pressure is the boil: a few clear bubbles, then an amber simmer, then a red rolling boil. The surface sloshes when the memory in use changes. The number is tinted and bent below the surface, and animates only when the water can reach it.
 
-### Lamp Meter
-Three minutes of history use 30 time columns (nearest six-second bucket, newest right) and eight fixed equal rows. HEAT spans 20–110°C (converted axis labels in Fahrenheit); CPU and RAM span 0–100% with the same linear full-palette gradient. Zero lights no rows, a positive partial bin lights one, 50% lights four and 100% lights eight. Top/bottom bounds sit beside the existing 46pt grid without increasing panel height. LAST 3 MIN and NOW identify time direction; MIN/MAX labels observed extrema, not axis bounds. Hover explains the fixed scale. Time is anchored to now, including after sleep; at most one empty bucket holds a preceding value, and longer gaps remain empty. Source states distinguish collecting, waiting, unavailable and no recent readings. Accessibility describes rising, falling or steady direction plus extrema and gap semantics. Temperature lenses retain absolute temperature mapping; CPU and memory history lenses share a linear full-palette mapping. Their color represents amount, while OS pressure is reported separately.
+### Reading
+The large number and its unit. Below it are small readings: power, GPU, load and pressure on HEAT, CPU die, core count and pressure on CPU, and the share of installed memory, swap and pressure on RAM. The caption says what the number is and its state. HEAT's adds the trend. A stale reading is dimmed and says how old it is. A missing reading is an 88 by 3pt rule.
 
-On HEAT the panel ends with a PEAK TODAY departure row: the label, then the 24-hour time (5 cells), the busiest process then (10 cells, steel light, blank until sampled) and the temperature in heat ink (4 cells). It shows the hottest reading since local midnight, stays visible while the live reading is unavailable, and joins the panel's single accessibility label.
+### History
+Three minutes, placed by time, in the board's ramp. The vertical range follows the readings but never zooms in beyond a minimum: 22°C, 30% load, or 5 GB of every 36 GB of memory. Gaps stay open. A live chart ends at its newest reading. A stale one ends now, so the missing time shows. Without a chart, its space says why: collecting, waiting, no recent readings, or a notice with Retry. VoiceOver hears the direction, minimum and maximum, and what a gap means. A later spike never recolors earlier readings.
 
-### Lens Bar
-Eight horizontal lenses represent each core's utilization with the restricted usage ramp. In the memory breakdown, each lens is one eighth of installed RAM, apportioned by largest remainder so the bars never exceed the whole. Used parts are steel light; cached and free are steel mid. A note defines the categories.
+### Rows
+A name on the left and a value on the right. Bar rows have a centered bar between them: HEAT's bars start the plume, while RAM's show each app's share of installed memory. Expandable rows have a chevron and open in place. Numbers change at once and never fade. Rows and bars move over 0.9 seconds, or at once under Reduce Motion.
 
 ### Live Activity
+Running now lists the five busiest processes, as a percentage of one core. Until a sample arrives, it shows the last process known to be busy if that is under 45 seconds old, or else says Sampling. Process samples over 45 seconds old are hidden. Activity never claims to be the cause of the heat.
 
-HEAT replaces the pressure explanation line with a compact TOP CPU row: 12 name cells, five percentage cells and the existing CPU action. Full names and the one-core denominator are available in help; stale activity is withheld. CPU DIE includes RISING, COOLING or STEADY when enough fresh history exists. Pressure's definition remains on its help text.
+### Records
+All sensors, heat episodes and the work session with its receipt. Only CPU die sensors use heat bands. A receipt is selectable plain text without process names, and is copied only on request. While recording, a dot breathes with the popover's one-second clock. It stays still under Reduce Motion or while the popover is closed.
 
-### Power Source
+### Tabs, Footer and Update Row
+The tabs are Heat, CPU and Memory (Cmd-1 to Cmd-3). The gear opens and closes Settings (Cmd-comma). Escape leaves Settings first, then closes the popover. The footer shows how old the reading is, adds Retry when it is stale, and has Quit (Cmd-Q). When an update is ready, a row above the footer names its version and offers Install. The install itself uses Sparkle's own window.
 
-Power-source context is one neutral label row below TOP CPU, with adapter capability at the trailing edge when available. It does not reuse heat warning colors or imply that the adapter's rated watts are current draw.
-
-### Heat Episodes
-
-HEAT NOW or LAST HEAT follows history with start time, observed duration and peak temperature. Its disclosure shows retained episode details and explains pressure coverage and interrupted readings.
-
-### Work Sessions
-
-A compact WORK SESSION panel offers START, then RECORDING with elapsed observed-endpoint duration and STOP. LAST SESSION expands a selectable plain-text receipt and explicit COPY action. Receipts state measured coverage and whole-system energy, without process names. ALL SENSORS is a disclosure below fans so history, episodes and sessions remain glanceable.
-
-### Fan Panel
-On HEAT, fans sit between history and sensors when present. SMC order is stable; five-cell RPM values support 0...20,000. Lenses and ink show relative fan speed with utilization colors. Unreadable speeds show --; unavailable fan access has recovery guidance, while a successful zero-fan reading is simply omitted.
-
-### Board Panel
-Flap-black, 5pt radius, 1pt steel-mid hairline at 45%, 8pt padding. Holds the lamp meter, the sensor board, the core platforms, the process boards and the memory breakdown.
-
-### Departure Row
-Lamp, name, value and status remain aligned. CPU die rows use temperature reference bands; other sensor types stay neutral. Process and app rows use LOW, MOD or HIGH utilization, with full-name hover/accessibility. Ranked rows settle into position unless Reduce Motion is enabled. CPU has five ranked apps and a neutral UNMEASURED EST remainder derived from all sampled processes; smoothed rows are explicitly non-additive. App footprints are shares of installed RAM and do not add up to total used memory.
-
-### Flap Tabs
-Lamp plus 4-cell flap strip per option, 10pt apart. Selected: amber lamp lit, letter-white text. Unselected: unlit lamp, steel-light text. The board tabs carry Cmd-1 to Cmd-3.
-
-### Quit Button
-A QUIT flap strip with a separate key segment (command symbol and Q on a flap-top face). Hover turns both amber over 0.12s ease-out. Bound to Cmd-Q.
-
-### New Version Row
-Shown outside the scrolling viewport while Sparkle holds an available update: NEW VERSION, version strip and INSTALL. Installation uses Sparkle's own window. The row participates in natural sizing and stays outside the overflow viewport when the screen limit is reached.
-
-### Login Item Failure Row
-Settings distinguishes disabled, enabled, approval pending and failed login changes. Pending and failed states explain the condition and retain a button to Login Items. Heat Alerts distinguishes the requested preference from notification authorization; not-determined offers ALLOW, denied offers System Settings, and allowed notes that Focus can still silence notifications.
+### Segmented Control
+Every option shows, and the selected one is filled with ink. Settings uses it for the menu bar, units, shortcut key, update interval, heat alerts and launch at login. Notes and their buttons sit under the row they explain. That includes notification permission, a pending or failed login item, and a shortcut that could not be registered.
 
 ### Website (thermals.dev)
-`site/index.html` carries the board world to the web: a sticky menu bar strip with a SAMPLE reading, THERMALS in giant flap cells, the offer and the brew command, then the three boards as numbered platforms (amber PLATFORM n signs) running on sample readings, then a ticket machine with install steps and requirements. The sample boards model the current app source with labeled sample readings at a 372px board width (the 400pt popover less its 14pt frame), scaled down to fit narrow platforms; platforms sit side by side on wide screens and scroll-snap on phones, where HEAT / CPU / RAM flap tabs appear. A HOLD / RUN flap pauses the readings; they also stop offscreen and start held under Reduce Motion. Every flap strip is aria-hidden; each platform has a named heading, an accessible explanation of its units and a current sample/trend summary without live-region announcements. Temperature alone uses heat bands, CPU and app shares use LOW/MOD/HIGH and the utilization palette, and non-CPU-die sensors stay neutral. OS pressure is sampled independently from temperature and usage; warning states agree across the menu preview and boards. CPU attribution precedes cores; compact notes preserve the app's denominators, installed memory and footprint semantics. History labels say MIN/MAX and newest-right, with fixed axis bounds and scale help. Board details expand into the page without inner scrolling. HEAT includes the 2x2 power/load/GPU/pressure header, TOP CPU inspection, neutral power-source context, PEAK TODAY, expandable episodes and sensors, and a sample session panel. START/STOP/COPY are real accessible controls; decorative flap cells remain hidden from assistive technology. Session receipts identify simulated data and whole-system energy coverage. HOLD also pauses the sample recording clock; no sample session survives reload.
-
-The [website parity contract](./docs/website-parity.md) records source mappings and semantic browser checks for [#30](https://github.com/radkode/thermals/issues/30). Preserve the rendering constraints in [website performance](./docs/website-performance.md); changing site files deploys production.
+The website keeps the split-flap board, and shows sample readings from the popover as it was before Updraft. Moving it to this design is its own piece of work. The [website parity contract](./docs/website-parity.md) maps what it shows to the app. Keep the rendering constraints in [website performance](./docs/website-performance.md). Changing site files deploys to production.
 
 ### App Icon
-The LAST 3 MIN lamp bank as the mark: 7 columns by 8 rows of lenses in a flap-black housing, columns climbing left to right from cool to burn, each lens tinted by its row's heat and unlit HOT and BURN lenses at 16%, on an 824pt continuous squircle (185.4pt radius) in a steel gradient on the 1024pt macOS grid. Chosen by the owner over a single flap cell with a degree sign (read as an O and blurred to a ring at 16px). Source: `AppIcon` in `ThermalsTests/AppIconTests.swift`.
+The lamp bank from the split-flap popover is the mark: 7 columns by 8 rows of lenses in a flap-black housing. The columns climb from cool to burn, each lens tinted by its row's heat, with unlit HOT and BURN lenses at 16%. It sits on an 824pt continuous squircle (185.4pt radius) in a steel gradient, on the 1024pt macOS grid. The owner chose it over a single flap cell with a degree sign, which read as an O and blurred to a ring at 16px. Source: `AppIcon` in `ThermalsTests/AppIconTests.swift`.
 
 ### Menu Bar Reading
+An AppKit status item shows the reading and opens a transient dark popover. Control + Option + T also opens it by default. Settings can change the key to H or turn it off, and explains conflicts.
 
-An owned AppKit status item renders the same non-template SwiftUI label and anchors a transient dark popover. Control + Option + T toggles it; Settings offers OFF/T/H under CTRL + OPTION and explains conflicts. The board's layout, keyboard navigation and visual system remain shared with native snapshot tests.
-CPU die temperature, whole-system load, or both use Barlow Condensed at 15pt, colored for the current appearance and rendered as a non-template image. Missing readings retain an accessible description. OS pressure warnings remain visible even without temperature or in load-only mode. A rising or falling temperature carries an arrow right after the degree sign, in the temperature's own color; Barlow has no arrows, so it is the SF Symbol `arrow.up` or `arrow.down` at 10pt bold, matching the cap height. Steady shows no arrow, so the reading changes only when there is a direction to report. Menu-bar freshness uses timer delivery rather than TimelineView, which caused a status-item update loop on macOS 27 during hosted testing.
+The reading is the CPU die temperature, the whole-system load, or both, in Barlow Condensed at 15pt. It is drawn as a colored, non-template image for the current appearance. Missing readings keep an accessible description. Pressure warnings stay visible without a temperature and in load-only mode. While the temperature rises or falls, an arrow follows the degree sign in the same color. Barlow has no arrows, so it is the SF Symbol `arrow.up` or `arrow.down` at 10pt bold, which matches the cap height. A steady temperature has no arrow. Freshness is checked by a timer, because `TimelineView` caused a status item update loop on macOS 27 in hosted tests.
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** use `Board.heat` for temperature and `Board.usage` for utilization, with OS pressure kept explicit.
-- **Do** set board values in flap strips at hero (38 x 58pt) or row (11.5 x 19pt) size, uppercase, numbers right-aligned.
-- **Do** keep measured rows ordered and show the complete selected board whenever it fits; scroll only for screen overflow.
-- **Do** reserve heat words for CPU temperature reference bands; use utilization words for CPU and memory.
-- **Do** honor Reduce Motion: flips swap instantly and ranked rows stop animating.
-- **Do** show placeholders (--, UNAVAILABLE, SAMPLING, COLLECTING READINGS) in steel light rather than a guessed value.
+- **Do** take popover colors, type sizes and field constants from `Updraft`, and menu bar and icon colors from `Board`.
+- **Do** color popover text with `ink`, and mark text the field passes behind with `calm`.
+- **Do** keep each figure tied to its reading, its causes and that reading's age.
+- **Do** add speed up over time, and never multiply time by a speed that can change.
+- **Do** keep heat words for CPU die reference bands, and use low, mod and high for load and memory.
+- **Do** honor Reduce Motion: one still frame, with no sliding rows or stretching bars.
+- **Do** say what is missing in words, and never fill it with an old or guessed value.
 
 ### Don't:
-- **Don't** use gauges, rings or system-gray list rows; the board is flaps, lamps and lenses.
-- **Don't** use gamer RGB: no rainbow cycling, neon, or glow beyond a lit lamp.
-- **Don't** step colors per band or hand-pick a band color; the gradient is continuous within bands.
-- **Don't** sort measured rows by value or let rows jump; only processes rank, and they slide.
-- **Don't** band a derived aggregate; UNMEASURED EST stays neutral steel.
-- **Don't** let the menu bar reading fall back to a monochrome template.
-- **Don't** add drop shadows, blur or vibrancy inside the board.
+- **Don't** use gauges, rings, cards, tiles or system-gray list rows.
+- **Don't** use gamer RGB: no rainbow cycling, and no color that is not a reading or its state.
+- **Don't** put a field inside a periodic `TimelineView`. It roughly doubled the cost of the open popover.
+- **Don't** draw field frames while the popover is closed, or raise the 30 frames per second cap without measuring the cost.
+- **Don't** sort measured rows by value, or let ranked rows jump.
+- **Don't** give derived values, or watts, a ramp color.
+- **Don't** let the menu bar reading become a monochrome template image.

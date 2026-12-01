@@ -120,7 +120,7 @@ struct UpdraftSettings: View {
 }
 
 /// A segmented control: every option shows, and the chosen one is filled.
-struct UpdraftPicker<Option: FlapTabOption>: View {
+struct UpdraftPicker<Option: PickerOption>: View {
     @Binding var selection: Option
     let noun: String
     var title: (Option) -> String = { $0.title.capitalized }

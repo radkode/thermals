@@ -63,7 +63,6 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     func popoverDidClose(_ notification: Notification) {
         (popover.contentViewController as? NSHostingController<PopoverView>)?.rootView.panelIsVisible = false
         monitor.samplesProcesses = false
-        monitor.samplesHeatActivity = false
         monitor.samplesAppMemory = false
     }
 

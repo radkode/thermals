@@ -121,6 +121,8 @@ final class FieldClock {
     /// Animation frames produced.
     private(set) var ticks = 0
     private(set) var shape: FieldShape?
+    /// Frames drawn by views that follow the field.
+    private(set) var follows = 0
     private var last: Date?
 
     /// The next frame's shape, eased toward the latest reading. A figure that has just appeared starts there.
@@ -137,6 +139,12 @@ final class FieldClock {
         last = date
         ticks += 1
         return next
+    }
+
+    /// The shape last drawn, for a view that moves with the field.
+    func follow() -> FieldShape? {
+        follows += 1
+        return shape
     }
 
     /// The field stopped moving but still shows `shape`; the time until it moves again is not field time.

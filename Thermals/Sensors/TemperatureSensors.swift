@@ -5,7 +5,6 @@ struct SensorReading: Identifiable, Equatable {
     let name: String
     let celsius: Double
 
-    var label: String { SensorLabels.label(for: name) }
     var title: String { SensorLabels.title(for: name) }
     /// CPU bands apply to these sensors only.
     var isCPUDie: Bool { name.hasPrefix("PMU tdie") }
@@ -28,7 +27,7 @@ enum TemperatureSensors {
             byName[reading.name] = reading
         }
         return byName.values.sorted {
-            let order = $0.label.localizedStandardCompare($1.label)
+            let order = $0.title.localizedStandardCompare($1.title)
             return order == .orderedSame ? $0.name < $1.name : order == .orderedAscending
         }
     }

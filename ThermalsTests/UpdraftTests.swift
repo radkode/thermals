@@ -4,7 +4,7 @@ import SwiftUI
 import Testing
 @testable import Thermals
 
-/// The Updraft foundation behind its hidden default. `TEST_RUNNER_SNAPSHOT_DIR=<dir>` also writes `updraft-*.png`.
+/// The Updraft popover's tokens, field and shell. `TEST_RUNNER_SNAPSHOT_DIR=<dir>` also writes `updraft-*.png`.
 @MainActor @Suite(.serialized)
 struct UpdraftTests {
     nonisolated static let directory = ProcessInfo.processInfo.environment["SNAPSHOT_DIR"]
@@ -205,34 +205,30 @@ struct UpdraftTests {
         #expect(ratios.allSatisfy { $0 >= 4.5 }, "bare shell ratios \(ratios)")
     }
 
-    @Test func hiddenDefaultSwitchesTheShellAndKeepsTheSizingRule() async throws {
+    @Test func boardsKeepTheirNaturalHeightOnALaptopAndScrollPastIt() async throws {
         for board in BoardKind.allCases {
             let natural = try await settled(popover(PreviewMonitors.hot(), board, height: 2000))
             let laptop = try await settled(popover(PreviewMonitors.hot(), board, height: 736))
             #expect(natural.pixelsWide == 800)
             #expect(natural.pixelsHigh < 736 * 2, "\(board) must fit a laptop without scrolling")
             #expect(try bytes(laptop) == bytes(natural), "\(board) must keep its natural layout")
-            let split = try render(popover(PreviewMonitors.hot(), board, height: 736, updraft: false))
-            #expect(try bytes(split) != bytes(laptop), "\(board) must change when the default is on")
         }
         #expect(try render(popover(PreviewMonitors.largeMachine(), .cpu, height: 736)).pixelsHigh < 736 * 2, "48 cores must fit a laptop")
         #expect(try render(popover(PreviewMonitors.largeMachine(), .cpu, height: 520)).pixelsHigh == 520 * 2)
     }
 
-
-    @Test func hiddenDefaultIsReadFromUserDefaults() throws {
+    @Test func savedRedesignSwitchHasNoEffect() throws {
         let defaults = UserDefaults.standard
         let arguments = defaults.volatileDomain(forName: UserDefaults.argumentDomain)
         defer { defaults.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain) }
         // The argument domain outranks saved preferences and is never written to disk.
-        func shellInk(_ enabled: Bool) throws -> Int {
-            defaults.setVolatileDomain(arguments.merging([Updraft.defaultsKey: enabled, "board": BoardKind.ram.rawValue]) { $1 }, forName: UserDefaults.argumentDomain)
+        for saved in [false, true] {
+            defaults.setVolatileDomain(arguments.merging(["updraftPopover": saved, "board": BoardKind.ram.rawValue]) { $1 },
+                                       forName: UserDefaults.argumentDomain)
             let audit = InkAudit()
             _ = try render(PopoverView(monitor: PreviewMonitors.hot()).environment(\.snapshotRendering, true).environment(\.inkAudit, audit))
-            return audit.samples.count
+            #expect(audit.samples.count > 7, "With updraftPopover saved as \(saved), the popover must still be Updraft")
         }
-        #expect(try shellInk(false) == 0, "Off, the popover must not contain the Updraft shell")
-        #expect(try shellInk(true) > 7, "On, the live popover must use the Updraft shell and board")
     }
 
     // MARK: Frames
@@ -240,7 +236,7 @@ struct UpdraftTests {
     @Test func fieldDrawsNoFramesWhileThePopoverIsClosed() async throws {
         let clock = FieldClock()
         func view(visible: Bool) -> AnyView {
-            AnyView(PopoverView(monitor: PreviewMonitors.hot(), panelIsVisible: visible, pinnedBoard: .heat, previewUpdraft: true)
+            AnyView(PopoverView(monitor: PreviewMonitors.hot(), panelIsVisible: visible, pinnedBoard: .heat)
                 .environment(\.fieldClock, clock).environment(\.fieldReducesMotion, false))
         }
         let host = NSHostingView(rootView: view(visible: false))
@@ -293,9 +289,9 @@ struct UpdraftTests {
 
     func popover(_ monitor: Monitor, _ board: BoardKind, settings: Bool = false, height: CGFloat = 768,
                  unit: TemperatureUnit = .celsius, open: Set<HeatSection> = [], updater: Updater? = nil,
-                 updraft: Bool = true, snapshot: Bool = true) -> some View {
+                 snapshot: Bool = true) -> some View {
         PopoverView(monitor: monitor, updater: updater, pinnedBoard: board, pinnedUnit: unit, previewSettings: settings,
-                    previewUpdraft: updraft, previewOpen: open, previewHeight: height)
+                    previewOpen: open, previewHeight: height)
             .environment(\.snapshotRendering, snapshot)
     }
 
@@ -312,7 +308,7 @@ struct UpdraftTests {
             }
             .padding(.bottom, 42)
         }
-        .frame(width: Board.popoverWidth)
+        .frame(width: Updraft.width)
         .fieldBackground(.heat(HeatLevel(celsius: 97)))
         .environment(\.colorScheme, .dark)
         .environment(\.snapshotRendering, true)
@@ -328,13 +324,17 @@ struct UpdraftTests {
 
     /// ImageRenderer output shifts early (#97): once about a second into a process, and a shader field once more at its third render.
     /// Warm the view up past both, then compare only what follows.
-    func settled(_ view: some View) async throws -> NSBitmapImageRep {
-        if !Self.processHasSettled {
-            _ = try render(view)
+    static func settle(_ render: () throws -> Void) async throws {
+        if !processHasSettled {
+            try render()
             try await Task.sleep(for: .milliseconds(1_500))
-            Self.processHasSettled = true
+            processHasSettled = true
         }
-        for _ in 0..<3 { _ = try render(view) }
+        for _ in 0..<3 { try render() }
+    }
+
+    func settled(_ view: some View) async throws -> NSBitmapImageRep {
+        try await Self.settle { _ = try render(view) }
         return try render(view)
     }
 
@@ -350,7 +350,7 @@ struct UpdraftTests {
 
     /// Red, green and blue of every pixel under `rect`, given in points from the top left.
     func pixels(_ bitmap: NSBitmapImageRep, in rect: CGRect) -> [[Double]] {
-        let scale = CGFloat(bitmap.pixelsWide) / Board.popoverWidth
+        let scale = CGFloat(bitmap.pixelsWide) / Updraft.width
         let read = reader(bitmap)
         var result: [[Double]] = []
         for y in max(0, Int(rect.minY * scale))..<min(bitmap.pixelsHigh, Int((rect.maxY * scale).rounded(.up))) {
@@ -420,7 +420,7 @@ struct UpdraftTests {
 
     /// `worstContrast` for text with its own dark edge: the pixels its glyphs cover and those within 1.5 points of them.
     func worstEdgedContrast(of ink: Updraft.Ink, drawn: NSBitmapImageRep, on field: NSBitmapImageRep, in frame: CGRect) -> (ratio: Double, covered: Int) {
-        let scale = CGFloat(field.pixelsWide) / Board.popoverWidth
+        let scale = CGFloat(field.pixelsWide) / Updraft.width
         let box = frame.applying(CGAffineTransform(scaleX: scale, y: scale)).integral
         let reach = Int(1.5 * scale)
         let (before, after) = (reader(field), reader(drawn))
@@ -470,12 +470,12 @@ struct UpdraftTests {
             let ratio = worstContrast(of: sample.ink, on: field, in: sample.frame)
             #expect(ratio >= 4.5, "\(name): ink at \(sample.frame) reaches only \(ratio):1")
         }
-        #expect(audit.samples.allSatisfy { $0.frame.minX >= 0 && $0.frame.maxX <= Board.popoverWidth }, "\(name): text must stay inside the popover")
+        #expect(audit.samples.allSatisfy { $0.frame.minX >= 0 && $0.frame.maxX <= Updraft.width }, "\(name): text must stay inside the popover")
     }
 
     /// The spec's audit: the ink, composited over each field pixel behind it, against that pixel.
     func worstContrast(of ink: Updraft.Ink, on field: NSBitmapImageRep, in frame: CGRect) -> Double {
-        let scale = CGFloat(field.pixelsWide) / Board.popoverWidth
+        let scale = CGFloat(field.pixelsWide) / Updraft.width
         let read = reader(field)
         var worst = Double.infinity
         // Text sits on smooth parts of the field, so most pixels repeat: measure each color once.

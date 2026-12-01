@@ -1,5 +1,7 @@
 # Website parity with Thermals
 
+> **2026-11-30:** [#111](https://github.com/radkode/thermals/issues/111) replaced the split-flap popover and removed the view code this contract maps to. The site still shows the old popover. Until [#112](https://github.com/radkode/thermals/issues/112) settles what the site should show, read the mappings below against `main` at `989eca8`.
+
 ## Selected continuation: current app features
 
 The owner selected website parity work after the five native features landed in `3bb435c`. This continuation covers #64 and the existing #36 (GPU watts), #38 (daily peak) and #41 (menu trend). Preserve the station/platform composition, responsive picker, fixed histories, reduced-motion behavior and visible-only rendering. Add current HEAT context, expandable episodes and sensors, and explicit sample session START/STOP/COPY. Native global-shortcut behavior is explained, not registered by the webpage. These features shipped in 0.5.0; the website identifies the boards as sample readings and the features as included in that release.

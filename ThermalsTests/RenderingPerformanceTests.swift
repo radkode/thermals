@@ -10,34 +10,6 @@ struct RenderingPerformanceTests {
     nonisolated static let directory = ProcessInfo.processInfo.environment["PERF_OUTPUT"]
 
     @Test(.enabled(if: directory != nil))
-    func nativeFlapAnimation() async throws {
-        let directory = URL(fileURLWithPath: try #require(Self.directory))
-        let host = NSHostingView(rootView: FlapCell(character: "8", size: .hero, ink: Board.letterWhite, cascadeIndex: 0).padding(10))
-        let window = NSWindow(contentRect: CGRect(x: 100, y: 100, width: 58, height: 78), styleMask: .borderless, backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        window.contentView = host
-        window.orderFront(nil)
-        defer { window.close() }
-        try await Task.sleep(for: .milliseconds(100))
-        var frames: [Data] = []
-        for index in 0..<9 {
-            if index == 1 {
-                host.rootView = FlapCell(character: "1", size: .hero, ink: Board.letterWhite, cascadeIndex: 0).padding(10)
-            }
-            if index > 0 { try await Task.sleep(for: .milliseconds(35)) }
-            let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-            host.cacheDisplay(in: host.bounds, to: bitmap)
-            let png = try #require(bitmap.representation(using: .png, properties: [:]))
-            frames.append(png)
-            try png.write(to: directory.appendingPathComponent("flap-\(index).png"))
-        }
-        #expect(frames.first != frames.last)
-        if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-            #expect(Set(frames).count > 2, "A native flip must draw intermediate states, not just switch glyphs")
-        }
-    }
-
-    @Test(.enabled(if: directory != nil))
     func nativeConstructionAndUpdates() async throws {
         let directory = URL(fileURLWithPath: try #require(Self.directory))
         try String(ProcessInfo.processInfo.processIdentifier).write(to: directory.appendingPathComponent("pid.txt"), atomically: true, encoding: .utf8)

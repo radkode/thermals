@@ -2,7 +2,7 @@ import os
 import ServiceManagement
 
 /// Launch at login, backed by `SMAppService.mainApp`. The system owns the state, so it is read back rather than stored.
-enum LaunchAtLogin: String, FlapTabOption {
+enum LaunchAtLogin: String, PickerOption {
     case on, off
 
     private static let logger = Logger(subsystem: "com.radkode.thermals", category: "LoginItem")

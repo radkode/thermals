@@ -63,3 +63,15 @@ struct HeatEpisodeRecorder: Codable, Equatable {
         recoveredAt = nil
     }
 }
+
+extension HeatEpisode {
+    static let help = "Inspect recent heat episodes. Starts at 85°C or serious pressure; ends after 30 seconds below 75°C without serious pressure. Up to eight completed episodes are kept on this Mac."
+    static let summaryNote = "Pressure time counts intervals observed as serious or critical at both ends. Activity is not proof of heat causation."
+
+    func summary(unit: TemperatureUnit) -> String {
+        let power = systemWatts.map { " Peak system \(Format.watts($0))." } ?? ""
+        let gpu = gpuWatts.map { " Peak GPU \(Format.watts($0))." } ?? ""
+        let activity = topCPU.map { " Top CPU sampled: \($0)." } ?? ""
+        return "\(Format.clock(startedAt)) · \(Format.duration(duration)) observed · peak \(peak.map { Format.degrees($0, unit: unit) } ?? "unavailable"). Serious/critical pressure: \(Format.duration(pressureSeconds)).\(power)\(gpu)\(activity)\(interrupted ? " Recording interrupted; unobserved time excluded." : "")"
+    }
+}

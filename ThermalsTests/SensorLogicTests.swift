@@ -84,67 +84,30 @@ struct ByNameTests {
             SensorReading(id: 2, name: "NAND CH0 temp", celsius: 60),
             SensorReading(id: 3, name: "PMU tdie1", celsius: 70),
         ]
-        #expect(TemperatureSensors.byName(input).map(\.label) == ["CPU DIE 1", "CPU DIE 2", "CPU DIE 10", "SSD"])
+        #expect(TemperatureSensors.byName(input).map(\.title) == ["CPU die 1", "CPU die 2", "CPU die 10", "SSD"])
     }
 }
 
 struct SensorLabelTests {
     static let m3Pro = ["gas gauge battery", "NAND CH0 temp"] + (1...8).map { "PMU tdev\($0)" } + (1...10).map { "PMU tdie\($0)" }
 
-    @Test func everyM3ProSensorGetsALabelThatFitsTheBoard() {
+    @Test func everyM3ProSensorGetsATitle() {
         for name in Self.m3Pro {
-            let label = SensorLabels.label(for: name)
-            #expect(label != name, "\(name) has no label")
-            #expect(label.count <= SensorBoard.nameCells, "\(label) overflows")
+            #expect(SensorLabels.title(for: name) != name, "\(name) has no title")
         }
     }
 
     @Test(arguments: [
-        ("PMU tdie6", "CPU DIE 6"), ("PMU tdev3", "PMU DEV 3"), ("gas gauge battery", "BATTERY"),
-        ("NAND CH0 temp", "SSD"), ("NAND CH1 temp", "SSD CH 1"), ("SOC MTR Temp Sensor0", "SOC 0"),
+        ("PMU tdie6", "CPU die 6"), ("PMU tdev3", "PMU dev 3"), ("gas gauge battery", "Battery"),
+        ("NAND CH0 temp", "SSD"), ("NAND CH1 temp", "SSD ch 1"), ("SOC MTR Temp Sensor0", "SoC 0"),
     ])
-    func knownNamesMapToLabels(name: String, label: String) {
-        #expect(SensorLabels.label(for: name) == label)
+    func knownNamesMapToTitles(name: String, title: String) {
+        #expect(SensorLabels.title(for: name) == title)
     }
 
     @Test(arguments: ["PMU tdie", "PMU tdieX", "Mystery Sensor 4", "PMU tcal"])
     func unknownNamesStayRaw(name: String) {
-        #expect(SensorLabels.label(for: name) == name)
-    }
-}
-
-@MainActor
-struct LampMeterTests {
-    private let newest = Date(timeIntervalSince1970: 1_000)
-
-    private func reading(_ secondsAgo: Double, _ value: Double) -> TimedValue {
-        TimedValue(date: newest.addingTimeInterval(-secondsAgo), value: value)
-    }
-
-    @Test func columnsAreTimeSlicesEndingAtNow() {
-        let peaks = LampMeter.columnPeaks([reading(7, 50), reading(2, 61), reading(0, 55)], now: newest)
-        #expect(peaks.count == LampMeter.columns)
-        #expect(peaks.last == 61)
-        #expect(peaks[LampMeter.columns - 2] == 50)
-        #expect(peaks.dropLast(2).allSatisfy { $0 == nil })
-    }
-
-    @Test func timerJitterAtTheSliceRateLeavesNoGaps() {
-        let peaks = LampMeter.columnPeaks([reading(17.8, 1), reading(12.0, 2), reading(5.9, 3), reading(0, 4)], now: newest)
-        #expect(Array(peaks.suffix(4)) == [1, 2, 3, 4])
-    }
-
-    @Test func slowerRatesHoldTheLastValueAcrossEmptySlices() {
-        let readings = stride(from: 60.0, through: 0, by: -10).enumerated().map { reading($0.element, Double($0.offset)) }
-        let peaks = LampMeter.columnPeaks(readings, now: newest)
-        let firstFilled = peaks.firstIndex { $0 != nil }!
-        #expect(peaks[firstFilled...].allSatisfy { $0 != nil })
-        #expect(peaks.last == 6)
-    }
-
-    @Test func readingsOlderThanTheWindowAreDropped() {
-        let peaks = LampMeter.columnPeaks([reading(Monitor.historyWindow + 1, 99), reading(0, 40)], now: newest)
-        #expect(peaks.compactMap { $0 } == [40])
+        #expect(SensorLabels.title(for: name) == name)
     }
 }
 
@@ -295,31 +258,6 @@ struct HeatLevelTests {
     }
 }
 
-struct MeterScaleTests {
-    @Test func percentageBinsHaveStableCapacity() {
-        let scale = MeterScale.percentage
-        #expect(scale.bounds == 0...100)
-        for (value, count) in [(0.0, 0), (0.01, 1), (12.5, 1), (12.5001, 2), (50, 4), (100, 8), (120, 8)] {
-            #expect((0..<MeterScale.rows).filter { scale.isLit(value, row: $0) }.count == count)
-        }
-    }
-
-    @Test func percentageColorsUseOneLinearRamp() {
-        let positions = (0..<MeterScale.rows).map { MeterScale.percentage.level(row: $0).position }
-        #expect(positions == (1...8).map { Double($0) / 8 })
-        #expect(positions.last == 1)
-    }
-
-    @Test func temperatureHasFixedPhysicalBounds() {
-        let scale = MeterScale.temperature
-        #expect(scale.bounds == 20...110)
-        for (value, count) in [(20.0, 0), (20.01, 1), (65, 4), (110, 8)] {
-            #expect((0..<MeterScale.rows).filter { scale.isLit(value, row: $0) }.count == count)
-        }
-        #expect(scale.level(row: 7).position == 1)
-    }
-}
-
 struct MemoryStatsTests {
     @Test func breakdownCountsPurgeableAsCache() {
         let pages = VMPages(anonymous: 600, purgeable: 100, external: 200, wired: 150, compressed: 50, free: 20)
@@ -363,37 +301,9 @@ struct MemoryStatsTests {
 }
 
 struct MemoryBandTests {
-    @Test(arguments: [(59.9, HeatBand.cool), (60, .warm), (79.9, .warm), (80, .hot), (89.9, .hot), (90, .burn)])
-    func usedBandBoundaries(percent: Double, expected: HeatBand) {
-        #expect(HeatBand(memoryPercent: percent) == expected)
-    }
-
     @Test(arguments: [(9.9, HeatBand.cool), (10, .warm), (25, .hot), (40, .burn)])
     func appBandBoundaries(percent: Double, expected: HeatBand) {
         #expect(HeatBand(appMemoryPercent: percent) == expected)
-    }
-
-    @Test func onlyPressureUsesMemoryWarningColors() {
-        #expect(HeatLevel.memory(usedPercent: 40, pressure: .normal).band == .cool)
-        #expect(HeatLevel.memory(usedPercent: 40, pressure: .warn).band == .hot)
-        #expect(HeatLevel.memory(usedPercent: 40, pressure: .critical).band == .burn)
-        #expect(HeatLevel.memory(usedPercent: 95, pressure: .warn).band == .hot)
-        #expect(HeatLevel.memory(usedPercent: 100, pressure: .normal).band < .hot)
-        #expect(HeatLevel.memory(usedPercent: 100, pressure: nil).band < .hot)
-    }
-}
-
-@MainActor
-struct BreakdownLensTests {
-    @Test func lensesNeverExceedTheWhole() {
-        let lit = BreakdownBoard.lenses(shares: [32.5, 11.25, 8.125, 33.75, 14.375])
-        #expect(lit.reduce(0, +) == 8)
-        #expect(lit == [2, 1, 1, 3, 1])
-    }
-
-    @Test func partsBelowTheWholeLightOnlyTheirShare() {
-        #expect(BreakdownBoard.lenses(shares: [25, 25, 0.5]) == [2, 2, 0])
-        #expect(BreakdownBoard.lenses(shares: []) == [])
     }
 }
 
@@ -461,10 +371,9 @@ struct TemperatureUnitTests {
         #expect(Format.degrees(93.4, unit: .fahrenheit) == "200°")
     }
 
-    @MainActor @Test(arguments: TemperatureUnit.allCases)
-    func plausibleReadingsFitTheirCells(unit: TemperatureUnit) {
+    @Test(arguments: TemperatureUnit.allCases)
+    func plausibleReadingsStayWithinThreeDigits(unit: TemperatureUnit) {
         for celsius in [TemperatureSensors.plausibleRange.lowerBound, 99.5, TemperatureSensors.plausibleRange.upperBound] {
-            #expect("\(Int(unit.value(celsius).rounded()))".count <= SensorBoard.tempCells)
             #expect(Format.degrees(celsius, unit: unit).count <= 4)
         }
     }
@@ -566,18 +475,27 @@ struct ReadingFreshnessTests {
         #expect(monitor.memoryHistory.isEmpty)
     }
 
-    @Test func staleChartMovesAwayFromNowAndThenExpires() {
-        let readings = [TimedValue(date: now, value: 70)]
-        let delayed = LampMeter.columnPeaks(readings, now: now.addingTimeInterval(60))
-        #expect(delayed.suffix(8).allSatisfy { $0 == nil })
-        #expect(LampMeter.columnPeaks(readings, now: now.addingTimeInterval(181)).allSatisfy { $0 == nil })
+    @Test func staleChartMovesAwayFromNowAndThenExpires() throws {
+        let readings = [TimedValue(date: now.addingTimeInterval(-6), value: 69), TimedValue(date: now, value: 70)]
+        func trace(after seconds: Double) -> HistoryTrace? {
+            HistoryTrace(readings, end: now.addingTimeInterval(seconds), span: 22, gap: 15)
+        }
+        let delayed = try #require(trace(after: 60)?.runs.last?.last)
+        #expect(abs(delayed.x - 2.0 / 3) < 1e-9, "A minute-old reading stands a third of the chart from now")
+        #expect(trace(after: 181) == nil)
     }
 
-    @Test func sleepGapIsNotFilledWithAnInventedPlateau() {
+    @Test func sleepGapIsNotFilledWithAnInventedPlateau() throws {
         let readings = [TimedValue(date: now.addingTimeInterval(-120), value: 90), TimedValue(date: now, value: 40)]
-        let columns = LampMeter.columnPeaks(readings, now: now)
-        #expect(columns[15...25].allSatisfy { $0 == nil })
-        #expect(columns.last == 40)
+        let trace = try #require(HistoryTrace(readings, end: now, span: 22, gap: 15))
+        #expect(trace.runs.map(\.count) == [1, 1])
+    }
+
+    @Test func slowestSampleRateStillDrawsOneLine() throws {
+        let interval = SampleRate.ten.seconds
+        let readings = (0..<7).map { TimedValue(date: now.addingTimeInterval(-Double($0) * interval - ($0 == 3 ? 0.4 : 0)), value: 50) }.reversed()
+        let trace = try #require(HistoryTrace(Array(readings), end: now, span: 22, gap: max(15, interval * 2)))
+        #expect(trace.runs.map(\.count) == [7], "Timer jitter must not break the line")
     }
 
     @Test func freshnessUsesTheSuccessfulSampleTime() {
@@ -614,27 +532,19 @@ struct PressurePresentationTests {
 
 @MainActor
 struct UXPresentationTests {
-    @Test func overflowNeverTurnsANumberIntoASmallerNumber() {
-        #expect(FlapText.fitted("9999", cells: 4, numeric: true) == "9999")
-        #expect(FlapText.fitted("10000", cells: 4, numeric: true) == "####")
-        #expect(FlapText.fitted("10000", cells: 5, numeric: true) == "10000")
-        #expect(FlapText.fitted("20000", cells: 5, numeric: true) == "20000")
-        #expect(FlapText.fitted("A very long app name", cells: 8, numeric: false) == "A VERY …")
-    }
-
     @Test func historyDirectionsAreDistinctEvenWithTheSameExtrema() {
         let now = Date.now
         let rising = [TimedValue(date: now.addingTimeInterval(-60), value: 40), TimedValue(date: now, value: 80)]
         let falling = [TimedValue(date: now.addingTimeInterval(-60), value: 80), TimedValue(date: now, value: 40)]
-        #expect(LampMeter.trend(rising).hasPrefix("Rising"))
-        #expect(LampMeter.trend(falling).hasPrefix("Falling"))
-        #expect(LampMeter.trend([]).contains("Not enough"))
+        #expect(HistoryTrace.direction(rising).hasPrefix("Rising"))
+        #expect(HistoryTrace.direction(falling).hasPrefix("Falling"))
+        #expect(HistoryTrace.direction([]).contains("Not enough"))
     }
 
     @Test func panelUsesAvailableScreenHeightWithClearance() {
-        #expect(Board.panelHeight(available: 768) == 736)
-        #expect(Board.panelHeight(available: 868) == 836)
-        #expect(Board.panelHeight(available: 550) == 518)
+        #expect(Updraft.height(available: 768) == 736)
+        #expect(Updraft.height(available: 868) == 836)
+        #expect(Updraft.height(available: 550) == 518)
     }
 
     @Test func fixturesHaveCoherentCPUCapacity() {

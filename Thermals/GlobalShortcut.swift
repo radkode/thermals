@@ -2,7 +2,7 @@ import Carbon
 import Foundation
 import Observation
 
-enum ShortcutKey: String, FlapTabOption {
+enum ShortcutKey: String, PickerOption {
     case off, t, h
     var title: String { rawValue.uppercased() }
     var keyCode: UInt32? {

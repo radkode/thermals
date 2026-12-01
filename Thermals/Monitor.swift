@@ -51,9 +51,6 @@ final class Monitor {
     private(set) var episodes = HeatEpisodeRecorder()
     private(set) var powerSource: PowerSourceReading?
     private(set) var sessions = ThermalSessions()
-    var samplesHeatActivity = false {
-        didSet { if samplesHeatActivity && timer != nil { sampleHeatActivity(at: .now) } }
-    }
     private(set) var temperatureState = ReadingState.loading
     private(set) var cpuState = ReadingState.loading
     private(set) var memoryState = ReadingState.loading
@@ -271,7 +268,7 @@ final class Monitor {
         if let memory { memoryHistory.append(TimedValue(date: now, value: memory.usedPercent)) }
         pruneHistory(at: now)
         if HeatActivity.shouldSample(celsius: cpuTemperature, pressure: thermalState,
-                                     trend: TemperatureTrend(history, now: now), visible: samplesHeatActivity) {
+                                     trend: TemperatureTrend(history, now: now)) {
             sampleHeatActivity(at: now)
         }
         if samplesAppMemory { sampleAppMemory() }

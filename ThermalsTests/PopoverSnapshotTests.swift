@@ -5,16 +5,19 @@ import Testing
 @testable import Thermals
 
 /// Writes popover renders for design review. Opt in: `TEST_RUNNER_SNAPSHOT_DIR=<dir> xcodebuild ... test`.
-@MainActor
+@MainActor @Suite(.serialized)
 struct PopoverSnapshotTests {
     nonisolated static let directory = ProcessInfo.processInfo.environment["SNAPSHOT_DIR"]
+    /// HEAT with everything open, the tallest content there is.
+    private static let everything: Set<HeatSection> = [.sensors, .episodes, .receipt]
 
-    @Test func panelRejectsExcessHeightProposals() throws {
+    @Test func panelRejectsExcessHeightProposals() async throws {
         for board in BoardKind.allCases {
             for settings in [false, true] {
                 let view = PopoverView(monitor: PreviewMonitors.hot(), pinnedBoard: board, previewSettings: settings, previewHeight: 736)
                     .environment(\.snapshotRendering, true)
                 let renderer = ImageRenderer(content: view)
+                try await UpdraftTests.settle { _ = try #require(renderer.cgImage) }
                 let natural = try #require(renderer.cgImage)
                 renderer.proposedSize = ProposedViewSize(width: 400, height: 1200)
                 let expanded = try #require(renderer.cgImage)
@@ -29,70 +32,33 @@ struct PopoverSnapshotTests {
         #expect(try #require(renderer.cgImage).height == 520)
     }
 
-    @Test func historyOutlierDoesNotRecolorEarlierColumns() throws {
-        let now = PreviewMonitors.referenceDate
-        let readings = [TimedValue(date: now.addingTimeInterval(-174), value: 50), TimedValue(date: now.addingTimeInterval(-168), value: 50)]
-        for scale in [MeterScale.percentage, .temperature] {
-            func plot(_ values: [TimedValue]) throws -> CGImage {
-                let renderer = ImageRenderer(content: LampMeter(readings: values, scale: scale, unit: "%", accessibilityName: "Test")
-                    .frame(width: 372).environment(\.readingDate, now))
-                let image = try #require(renderer.cgImage)
-                return try #require(image.cropping(to: CGRect(x: 40, y: image.height - 54, width: 150, height: 46)))
-            }
-            let baseline = try plot(readings)
-            let outlier = try plot(readings + [TimedValue(date: now, value: 100)])
-            #expect(baseline.dataProvider?.data == outlier.dataProvider?.data, "A later outlier must not change the earlier bars")
-        }
-    }
-
-    @Test func fullPercentageHistoryReachesRed() throws {
-        let now = PreviewMonitors.referenceDate
-        let readings = [-6.0, 0].map { TimedValue(date: now.addingTimeInterval($0), value: 100) }
-        let renderer = ImageRenderer(content: LampMeter(readings: readings, scale: .percentage, unit: "%", accessibilityName: "Test")
-            .frame(width: 372).environment(\.readingDate, now))
-        let bitmap = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
-        if let directory = Self.directory, let png = bitmap.representation(using: .png, properties: [:]) {
-            try png.write(to: URL(fileURLWithPath: directory).appendingPathComponent("history-full-percentage.png"))
-        }
-        #expect(bitmap.bitsPerSample == 8)
-        var pixel = [UInt](repeating: 0, count: bitmap.samplesPerPixel)
-        let reachesRed = (0..<bitmap.pixelsHigh).contains { y in
-            (0..<bitmap.pixelsWide).contains { x in
-                bitmap.getPixel(&pixel, atX: x, y: y)
-                return pixel.prefix(3).elementsEqual([255, 112, 115])
-            }
-        }
-        #expect(reachesRed, "Full utilization must reach the full palette's red endpoint")
-    }
-
-    @Test func ordinaryBoardsFitWithoutOverflow() throws {
+    @Test func ordinaryBoardsFitWithoutOverflow() async throws {
         for board in BoardKind.allCases {
             let monitor = PreviewMonitors.hot()
-            let natural = try render(monitor, board: board, height: 2000)
-            let laptop = try render(monitor, board: board, height: 736)
+            let natural = try await render(monitor, board: board, height: 2000)
+            let laptop = try await render(monitor, board: board, height: 736)
             #expect(natural.height < 736, "\(board) must fit on an 800-point desktop after screen margins")
             #expect(laptop.height == natural.height, "\(board) must keep its complete natural layout")
             #expect(laptop.dataProvider?.data == natural.dataProvider?.data)
         }
     }
 
-    @Test func overflowUsesOnlyTheAvailableHeight() throws {
-        let monitor = PreviewMonitors.largeMachine()
-        let natural = try render(monitor, board: .cpu, height: 2000)
-        let bounded = try render(monitor, board: .cpu, height: 736)
+    @Test func overflowUsesOnlyTheAvailableHeight() async throws {
+        let natural = try await render(PreviewMonitors.burning(), board: .heat, height: 2000, open: Self.everything)
+        let bounded = try await render(PreviewMonitors.burning(), board: .heat, height: 736, open: Self.everything)
         #expect(natural.height > 736)
         #expect(bounded.height == 736)
-        let compact = try render(PreviewMonitors.largeMachine(), board: .cpu, height: 520)
+        let compact = try await render(PreviewMonitors.largeMachine(), board: .cpu, height: 520)
         #expect(compact.height == 520)
     }
 
-    @Test func tenAppRowsFitOnANineHundredPointDesktop() throws {
+    @Test func tenAppRowsFitOnANineHundredPointDesktop() async throws {
         let source = PreviewMonitors.hot()
         let monitor = Monitor(sensors: source.sensors, cpuLoad: source.cpuLoad, thermalState: source.thermalState,
                               history: source.history, memory: source.memory, memoryHistory: source.memoryHistory,
                               appMemory: source.appMemory + (7...10).map { AppMemory(name: "App \($0)", bytes: 100_000_000) })
-        let natural = try render(monitor, board: .ram, height: 2000)
-        let bounded = try render(monitor, board: .ram, height: 836)
+        let natural = try await render(monitor, board: .ram, height: 2000)
+        let bounded = try await render(monitor, board: .ram, height: 836)
         #expect(natural.height < 836)
         #expect(bounded.dataProvider?.data == natural.dataProvider?.data)
     }
@@ -103,14 +69,16 @@ struct PopoverSnapshotTests {
         window.isReleasedWhenClosed = false
         window.contentView = host
         defer { window.close() }
-        for (monitor, board, height, needsScroll) in [
-            (PreviewMonitors.largeMachine(), BoardKind.cpu, 736.0, true),
-            (PreviewMonitors.hot(), BoardKind.heat, 736.0, false),
-            (PreviewMonitors.hot(), .cpu, 736.0, false),
-            (PreviewMonitors.hot(), .ram, 736.0, false),
-            (PreviewMonitors.largeMachine(), .cpu, 520.0, true),
-        ] {
-            host.rootView = PopoverView(monitor: monitor, pinnedBoard: board, previewHeight: height)
+        let cases: [(monitor: Monitor, board: BoardKind, open: Set<HeatSection>, height: CGFloat, needsScroll: Bool)] = [
+            (PreviewMonitors.burning(), .heat, Self.everything, 736, true),
+            (PreviewMonitors.hot(), .heat, [], 736, false),
+            (PreviewMonitors.hot(), .cpu, [], 736, false),
+            (PreviewMonitors.largeMachine(), .cpu, [], 736, false),
+            (PreviewMonitors.hot(), .ram, [], 736, false),
+            (PreviewMonitors.largeMachine(), .cpu, [], 520, true),
+        ]
+        for (monitor, board, open, height, needsScroll) in cases {
+            host.rootView = PopoverView(monitor: monitor, pinnedBoard: board, previewOpen: open, previewHeight: height)
             window.setContentSize(host.fittingSize)
             host.layoutSubtreeIfNeeded()
             try await Task.sleep(for: .milliseconds(100))
@@ -133,7 +101,7 @@ struct PopoverSnapshotTests {
     }
 
     @Test func nativeWindowShrinksWithoutManualSizing() async throws {
-        let controller = NSHostingController(rootView: PopoverView(monitor: PreviewMonitors.largeMachine(), pinnedBoard: .cpu, previewHeight: 736))
+        let controller = NSHostingController(rootView: PopoverView(monitor: PreviewMonitors.burning(), pinnedBoard: .heat, previewOpen: Self.everything, previewHeight: 736))
         controller.sizingOptions = [.minSize, .maxSize, .preferredContentSize]
         let window = NSWindow(contentViewController: controller)
         window.isReleasedWhenClosed = false
@@ -157,41 +125,44 @@ struct PopoverSnapshotTests {
         (view as? NSScrollView).map { [$0] } ?? view.subviews.flatMap { scrollViews(in: $0) }
     }
 
-    private func render(_ monitor: Monitor, board: BoardKind, height: CGFloat) throws -> CGImage {
-        let view = PopoverView(monitor: monitor, pinnedBoard: board, pinnedUnit: .celsius, previewHeight: height)
+    private func render(_ monitor: Monitor, board: BoardKind, height: CGFloat, open: Set<HeatSection> = []) async throws -> CGImage {
+        let view = PopoverView(monitor: monitor, pinnedBoard: board, pinnedUnit: .celsius, previewOpen: open, previewHeight: height)
             .environment(\.snapshotRendering, true)
         let renderer = ImageRenderer(content: view)
+        try await UpdraftTests.settle { _ = try #require(renderer.cgImage) }
         return try #require(renderer.cgImage)
     }
 
-    @Test(.enabled(if: directory != nil))
-    func boardsFitWithPersistentScrollbars() throws {
-        let monitor = PreviewMonitors.largeMachine()
-        for (name, board) in [("heat", AnyView(HeatBoard(monitor: monitor))), ("sensors", AnyView(SensorBoard(sensors: monitor.sensors))), ("cpu", AnyView(CPUBoard(monitor: monitor))), ("ram", AnyView(RAMBoard(monitor: PreviewMonitors.hot())))] {
-            let renderer = ImageRenderer(content: board.environment(\.readingDate, PreviewMonitors.referenceDate))
-            renderer.proposedSize = ProposedViewSize(width: 356, height: nil)
+    /// The content is 360 points wide; persistent scrollbars take 16 of them.
+    @Test func boardsFitWithPersistentScrollbars() throws {
+        let boards: [(String, AnyView)] = [
+            ("heat", AnyView(UpdraftHeatBoard(monitor: PreviewMonitors.burning(), open: .constant(Self.everything)))),
+            ("heat-long-names", AnyView(UpdraftHeatBoard(monitor: PreviewMonitors.largeMachine(), open: .constant([.sensors])))),
+            ("cpu", AnyView(UpdraftCPUBoard(monitor: PreviewMonitors.building(performance: 12, efficiency: 6)))),
+            ("ram", AnyView(UpdraftRAMBoard(monitor: PreviewMonitors.tank()))),
+        ]
+        for (name, board) in boards {
+            let renderer = ImageRenderer(content: board.environment(\.readingDate, PreviewMonitors.referenceDate)
+                .environment(\.snapshotRendering, true).background(Updraft.ground.color))
+            renderer.proposedSize = ProposedViewSize(width: 344, height: nil)
             renderer.scale = 2
             let image = try #require(renderer.cgImage)
-            #expect(image.width <= 712, "\(name) must fit after reserving 16 points for a persistent scrollbar")
-            let png = try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
-            try png.write(to: URL(fileURLWithPath: Self.directory!).appendingPathComponent("narrow-\(name).png"))
+            #expect(image.width <= 688, "\(name) must fit after reserving 16 points for a persistent scrollbar")
+            if let directory = Self.directory {
+                let png = try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
+                try png.write(to: URL(fileURLWithPath: directory).appendingPathComponent("narrow-\(name).png"))
+            }
         }
     }
 
     @Test(.enabled(if: directory != nil))
     func renderStates() throws {
-        let receipt = ImageRenderer(content: SessionReceiptView(monitor: PreviewMonitors.sessionReceipt(), expanded: true)
-            .environment(\.temperatureUnit, .celsius).environment(\.colorScheme, .dark)
-            .frame(width: 372).padding(14).background(Board.steelFrame))
-        receipt.scale = 2
-        let receiptImage = try #require(receipt.cgImage)
-        #expect(receiptImage.width == 800)
-        let receiptPNG = try #require(NSBitmapImageRep(cgImage: receiptImage).representation(using: .png, properties: [:]))
-        try receiptPNG.write(to: URL(fileURLWithPath: Self.directory!).appendingPathComponent("session-expanded.png"))
         let states: [(String, Monitor, BoardKind)] = [
             ("cool", PreviewMonitors.cool(), .heat),
             ("hot", PreviewMonitors.hot(), .heat),
             ("recorded-heat", PreviewMonitors.recordedHeat(), .heat),
+            ("burning", PreviewMonitors.burning(), .heat),
+            ("sections-open", PreviewMonitors.burning(), .heat),
             ("session-receipt", PreviewMonitors.sessionReceipt(), .heat),
             ("session-recording", PreviewMonitors.sessionReceipt(recording: true), .heat),
             ("no-sensors", PreviewMonitors.noSensors(), .heat),
@@ -223,7 +194,7 @@ struct PopoverSnapshotTests {
         ]
         for (name, monitor, board) in states {
             let unit: TemperatureUnit = name.hasSuffix("fahrenheit") ? .fahrenheit : .celsius
-            let height: CGFloat = name == "compact" ? 520 : 768
+            let height: CGFloat = name == "compact" ? 520 : name == "sections-open" ? 2000 : 768
             let view = PopoverView(
                 monitor: monitor, updater: name.hasPrefix("update") ? Updater(previewing: "0.3.3") : nil,
                 pinnedBoard: board, pinnedUnit: unit, previewLoginError: name == "login-error",
@@ -231,6 +202,7 @@ struct PopoverSnapshotTests {
                 previewLoginPending: name == "login-pending",
                 previewNotification: name.hasPrefix("settings-denied") ? .denied : name.hasPrefix("settings-permission-needed") ? .notRequested : .allowed,
                 previewAlerts: name.hasSuffix("-off") ? .off : .on,
+                previewOpen: name == "sections-open" ? Self.everything : [],
                 previewHeight: height
             ).environment(\.snapshotRendering, true)
             let renderer = ImageRenderer(content: view)

@@ -29,6 +29,14 @@ struct HistoryTrace: Equatable {
         readings = low...high
         window = bottom...top
     }
+
+    /// Which way the readings went, as VoiceOver says it.
+    static func direction(_ readings: [TimedValue]) -> String {
+        guard let first = readings.first, let last = readings.last, readings.count > 1 else { return "Not enough readings for a trend" }
+        let change = last.value - first.value
+        if abs(change) < 1 { return "Steady across the sampled period" }
+        return change > 0 ? "Rising across the sampled period" : "Falling across the sampled period"
+    }
 }
 
 /// A reading's last three minutes, drawn in its board's ramp. A notice takes the chart's place when there is no reading.
@@ -117,7 +125,7 @@ struct UpdraftHistory: View {
         .frame(height: Self.height)
         .calm(.history)
         .accessibilityElement()
-        .accessibilityLabel("\(name) over the last three minutes. \(LampMeter.trend(recent)). Observed minimum and maximum \(range(trace.readings)). Newest readings on the right; gaps mean no recent measurement.")
+        .accessibilityLabel("\(name) over the last three minutes. \(HistoryTrace.direction(recent)). Observed minimum and maximum \(range(trace.readings)). Newest readings on the right; gaps mean no recent measurement.")
         .help("The last three minutes, newest at the right. Gaps mean no recent measurement. Color shows magnitude; OS pressure is reported separately.")
     }
 
