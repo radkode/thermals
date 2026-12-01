@@ -33,7 +33,7 @@ Glanced at during ordinary work: builds, video calls, gaming, heavy browser sess
 - Intel Macs (SMC) are not supported yet.
 - Built since launch: friendly sensor names, °C / °F, fan speeds (from the SMC; fanless Macs show no fan row), launch at login, whole-system and GPU power draw (SMC `PSTR`, IOReport `GPU Energy`), today's peak with the busiest process then, heat alerts (a notification naming the busiest process).
 - Undecided: GPU temperature and utilization, CPU power (blocked: macOS 27 freezes the IOReport CPU counters for unprivileged apps).
-- Built, not yet released: the Updraft popover, with one figure per board that shows the reading and its causes. It replaced the split-flap popover. While open, it uses about 10 to 17% of a core (Release build, M3 Pro, measured 2026-11-30), and the owner accepted that cost. Closed, it uses less than the old one did in the same run.
+- Shipped in 0.6.0: the Updraft popover, with one figure per board that shows the reading and its causes. It replaced the split-flap popover. While open, it uses about 10 to 17% of a core (Release build, M3 Pro, measured 2026-11-30), and the owner accepted that cost. Closed, it uses less than the old one did in the same run.
 - Shipped in 0.5.0: menu-bar trend, a live explanation of the busiest process with bounded shared attribution sampling, local heat/pressure episode records, charging/power-source context, a configurable global opener, and explicit work sessions with copyable local receipts and measured energy coverage.
 
 ## Brand Commitments
