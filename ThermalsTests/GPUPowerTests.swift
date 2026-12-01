@@ -54,4 +54,24 @@ struct GPUPowerTests {
         // Once it has moved, a quiet interval is a real 0 W.
         #expect(meter.watts(sample(2_000_001_000, at: 8)) == 0)
     }
+
+    @Test(arguments: ["nJ", "mJ"])
+    func meterRequiresFreshMovementAfterAResetOrUnitChange(unit: String) {
+        var meter = GPUPowerMeter()
+        #expect(meter.watts(sample(0, at: 0)) == nil)
+        #expect(meter.watts(sample(2_000_000_000, at: 2)) == 1)
+        let baseline: Int64 = unit == "nJ" ? 0 : 3_000_000_000
+        let twoJoules: Int64 = unit == "nJ" ? 2_000_000_000 : 2_000
+        #expect(meter.watts(sample(baseline, unit: unit, at: 4)) == nil)
+        #expect(meter.watts(sample(baseline, unit: unit, at: 6)) == nil)
+        #expect(meter.watts(sample(baseline + twoJoules, unit: unit, at: 8)) == 1)
+        #expect(meter.watts(sample(baseline + twoJoules, unit: unit, at: 10)) == 0)
+    }
+
+    @Test func invalidMovementDoesNotMakeALaterFrozenCounterLookIdle() {
+        var meter = GPUPowerMeter()
+        #expect(meter.watts(sample(0, at: 0)) == nil)
+        #expect(meter.watts(sample(2_000_000_000, at: 0)) == nil)
+        #expect(meter.watts(sample(2_000_000_000, at: 2)) == nil)
+    }
 }

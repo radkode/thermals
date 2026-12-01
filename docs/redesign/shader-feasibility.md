@@ -52,6 +52,5 @@ The control costs nearly as much CPU as the shader, so the CPU is SwiftUI redraw
 
 - GPU power and whole-machine energy, which need `sudo powermetrics`.
 - Reduce Motion. The system setting was off and was not changed.
-- A Release build's cost.
 - macOS 14 and 15 at run time. Everything ran on macOS 27.2.1 locally and on the `macos-26` runner.
 - 1x displays.

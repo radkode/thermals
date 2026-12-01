@@ -2,6 +2,8 @@
 
 Thermals is a SwiftUI macOS menu bar app. Product truth lives in [PRODUCT.md](./PRODUCT.md), the visual system in [DESIGN.md](./DESIGN.md) (sidecar `.impeccable/design.json`); build steps and how each reading is sourced live in [README.md](./README.md).
 
+The [architecture assessment](./docs/architecture.md) maps the live sampling, recording, native presentation and release boundaries. It records their invariants, regression checks and open design decisions.
+
 The [2026-10-28 UX audit](./docs/ux-audit-2026-10-28.md) records evidence, limitations and tracked improvement proposals. Its implementation checkpoint records the owner-authorized follow-up scope.
 
 The [2026-10-28 macOS performance analysis](./docs/macos-performance-2026-10-28.md) records measured reader, rendering and process costs, pinned-source scope, profiling limits and prioritized follow-ups. Its [probe directory](./docs/performance-2026-10-28/README.md) contains reproduction commands and durable measurements.

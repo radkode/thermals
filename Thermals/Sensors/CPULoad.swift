@@ -14,16 +14,34 @@ struct CPUTicks: Equatable {
     static func + (lhs: CPUTicks, rhs: CPUTicks) -> CPUTicks {
         CPUTicks(user: lhs.user + rhs.user, system: lhs.system + rhs.system, idle: lhs.idle + rhs.idle, nice: lhs.nice + rhs.nice)
     }
+
+    func delta(from previous: CPUTicks) -> CPUTicks? {
+        guard user >= previous.user, system >= previous.system,
+              idle >= previous.idle, nice >= previous.nice else { return nil }
+        return CPUTicks(user: user - previous.user, system: system - previous.system,
+                        idle: idle - previous.idle, nice: nice - previous.nice)
+    }
+
+    var busyFraction: Double? { total == 0 ? nil : Double(busy) / Double(total) }
 }
 
 enum CPULoad {
     /// Each `mach_host_self()` call adds a send-right reference, so it is taken once.
     private static let host = mach_host_self()
 
-    /// Fraction of time (0...1) spent busy between two samples, or nil when no ticks elapsed.
+    /// Fraction of time (0...1) spent busy, or nil for an empty or discontinuous interval.
     static func usage(from previous: CPUTicks, to current: CPUTicks) -> Double? {
-        guard current.total > previous.total, current.busy >= previous.busy else { return nil }
-        return Double(current.busy - previous.busy) / Double(current.total - previous.total)
+        current.delta(from: previous)?.busyFraction
+    }
+
+    static func usage(from previous: [CPUTicks], to current: [CPUTicks]) -> Double? {
+        guard previous.count == current.count else { return nil }
+        var total = CPUTicks.zero
+        for (before, after) in zip(previous, current) {
+            guard let delta = after.delta(from: before) else { return nil }
+            total = total + delta
+        }
+        return total.busyFraction
     }
 
     /// Cumulative ticks per logical CPU, indexed by logical CPU id.

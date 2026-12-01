@@ -14,6 +14,12 @@ struct CPULoadTests {
         let ticks = CPUTicks(user: 100, system: 50, idle: 850, nice: 0)
         #expect(CPULoad.usage(from: ticks, to: ticks) == nil)
     }
+
+    @Test func usageRejectsARegressingChannelEvenWhenTheTotalIncreases() {
+        let previous = CPUTicks(user: 100, system: 50, idle: 850, nice: 0)
+        #expect(CPULoad.usage(from: previous, to: CPUTicks(user: 250, system: 50, idle: 800, nice: 0)) == nil)
+        #expect(CPULoad.usage(from: previous, to: CPUTicks(user: 200, system: 40, idle: 900, nice: 0)) == nil)
+    }
 }
 
 struct CPUTemperatureTests {

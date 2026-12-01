@@ -78,6 +78,102 @@ struct MonitorSamplingTests {
         let saved = try JSONDecoder().decode(ThermalSessions.self, from: data)
         #expect(saved == monitor.sessions)
     }
+
+    @Test func cpuCounterRegressionDropsTheAggregateAndResetsTheBaseline() {
+        let date = Date(timeIntervalSince1970: 1_700_000_000)
+        let monitor = Monitor(sensors: [], cpuLoad: nil, thermalState: .nominal, history: [])
+        let before = [CPUTicks(user: 100, system: 50, idle: 850, nice: 0), .zero]
+        let reset = [CPUTicks(user: 250, system: 50, idle: 800, nice: 0),
+                     CPUTicks(user: 0, system: 0, idle: 80, nice: 0)]
+        let next = [CPUTicks(user: 270, system: 50, idle: 820, nice: 0),
+                    CPUTicks(user: 0, system: 0, idle: 120, nice: 0)]
+        monitor.updateCPU(ticks: before, at: date)
+        monitor.updateCPU(ticks: reset, at: date.addingTimeInterval(6))
+        #expect(monitor.cpuState == .failed)
+        #expect(monitor.cpuLoad == nil)
+        #expect(monitor.coreLoads.isEmpty && monitor.loadHistory.isEmpty)
+        monitor.updateCPU(ticks: next, at: date.addingTimeInterval(12))
+        #expect(monitor.cpuLoad == 0.25)
+        #expect(monitor.coreLoads.map(\.usage) == [0.5, 0])
+        #expect(monitor.loadHistory.map(\.value) == [25])
+    }
+
+    @Test func reopeningProcessBoardWaitsForThePreviousScan() async throws {
+        let source = ControlledProcesses()
+        let monitor = Monitor(sensors: [], cpuLoad: nil, thermalState: .nominal, history: [],
+                              collect: { SensorSample(date: .now) }, collectProcesses: { await source.read() })
+        defer {
+            monitor.samplesProcesses = false
+            source.releaseAll()
+        }
+        monitor.samplesProcesses = true
+        try await eventually { source.calls == 1 }
+
+        monitor.samplesProcesses = false
+        monitor.samplesProcesses = true
+        await monitor.refresh()
+        source.releaseNext()
+
+        try await eventually { source.calls == 2 }
+        #expect(monitor.processState == .loading)
+        #expect(source.maximumInFlight == 1)
+        source.releaseNext()
+        try await eventually { monitor.processState == .failed }
+    }
+
+    @Test func launchSavesInterruptedHeatEpisodeBeforeSampling() throws {
+        let name = "Thermals.SamplingTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let date = Date(timeIntervalSince1970: 1_700_000_000)
+        var active = HeatEpisodeRecorder()
+        active.observe(at: date, celsius: 90, pressure: .serious, systemWatts: nil, gpuWatts: nil, activity: nil)
+        active.observe(at: date.addingTimeInterval(6), celsius: 91, pressure: .serious,
+                       systemWatts: nil, gpuWatts: nil, activity: nil)
+        defaults.set(try JSONEncoder().encode(active), forKey: HeatEpisodeRecorder.storageKey)
+
+        let monitor = Monitor(defaults: defaults, collect: { SensorSample(date: .now) })
+        let data = try #require(defaults.data(forKey: HeatEpisodeRecorder.storageKey))
+        let stored = try JSONDecoder().decode(HeatEpisodeRecorder.self, from: data)
+        #expect(stored == monitor.episodes)
+        #expect(stored.current == nil)
+        #expect(stored.recent.count == 1)
+        #expect(stored.recent.first?.endedAt == date.addingTimeInterval(6))
+        #expect(stored.recent.first?.interrupted == true)
+        let relaunched = Monitor(defaults: defaults, collect: { SensorSample(date: .now) })
+        #expect(relaunched.episodes == stored)
+    }
+
+    private func eventually(_ condition: () -> Bool) async throws {
+        let deadline = ContinuousClock.now + .seconds(2)
+        while !condition() && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(1))
+        }
+        try #require(condition())
+    }
+}
+
+@MainActor
+private final class ControlledProcesses {
+    private(set) var calls = 0
+    private(set) var maximumInFlight = 0
+    private var pending: [CheckedContinuation<Void, Never>] = []
+
+    func read() async -> ProcessSnapshot? {
+        calls += 1
+        await withCheckedContinuation {
+            pending.append($0)
+            maximumInFlight = max(maximumInFlight, pending.count)
+        }
+        return nil
+    }
+
+    func releaseNext() { pending.removeFirst().resume() }
+
+    func releaseAll() {
+        for request in pending { request.resume() }
+        pending.removeAll()
+    }
 }
 
 private actor ControlledSensors {
