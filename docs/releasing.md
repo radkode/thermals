@@ -34,6 +34,8 @@ The cask's `uninstall quit:` makes `brew upgrade` quit a running Thermals and re
 
 CI builds with the default Xcode on the `macos-26` image (printed at the top of the build step), which is older than the Xcode used locally (27.x). The workflow pins `actions/checkout` to a commit and verifies the SHA-256 of XcodeGen 2.46.0 before running it. Review both pins when updating those tools. Code that compiles locally can fail only in CI. The first 0.1.0 run on `macos-15` (Xcode 16.4) timed out type-checking one long expression in `PreviewMonitors.swift`. Long literal-heavy expressions should be split into typed `let`s.
 
+If SwiftPM receives HTTP 618 while fetching the pinned Sparkle ZIP, `scripts/resolve-packages.sh` retries through GitHub's public Releases API. It checks the exact package version and archive checksum from the resolved manifest before populating the SwiftPM artifact cache and retrying the ordinary resolver. Release CI resolves packages before staging signing material. [GitHub Releases asset API](https://docs.github.com/en/rest/releases/assets#get-a-release-asset) · [#128](https://github.com/radkode/thermals/issues/128)
+
 The build compiles `Thermals/Updraft/Updraft.metal`, which needs Xcode's Metal Toolchain component. The `macos-26` image has it installed, although its README does not list it, so the test and release workflows print `xcodebuild -showComponent MetalToolchain` beside the Xcode version. If an image stops shipping it, the build fails with `cannot execute tool 'metal' due to missing Metal Toolchain`; add `xcodebuild -downloadComponent MetalToolchain` before the build step.
 
 ## Credentials

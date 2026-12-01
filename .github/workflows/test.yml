@@ -34,12 +34,15 @@ jobs:
           xcodebuild -version
           xcodebuild -showComponent MetalToolchain
           xcodegen generate
+          bash scripts/resolve-packages.sh build
           xcodebuild -project Thermals.xcodeproj -scheme Thermals -destination 'platform=macOS' -derivedDataPath build test
           scripts/check-licenses.sh build/Build/Products/Debug/Thermals.app
       - name: Check release dry-run isolation
         run: python3 scripts/test-release-dry-run.py
       - name: Check interrupted release recovery
         run: python3 -B scripts/test-release-delivery.py
+      - name: Check Sparkle download fallback
+        run: python3 -B scripts/test-resolve-packages.py
       - name: Package without production signing keys
         run: |
           scripts/release.sh --dry-run
