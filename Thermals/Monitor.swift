@@ -70,10 +70,9 @@ final class Monitor {
     /// Process sampling costs a pass over every pid, so it runs only while a view asks for it.
     var samplesProcesses = false {
         didSet {
-            guard samplesProcesses != oldValue, timer != nil else { return }
+            guard samplesProcesses != oldValue, collectProcesses != nil else { return }
             processEpoch += 1
             processTask?.cancel()
-            processTask = nil
             processSampler.reset()
             processes = []
             hiddenLoad = nil
@@ -97,6 +96,7 @@ final class Monitor {
     @ObservationIgnored private var collect: (@Sendable () async -> SensorSample)?
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
     @ObservationIgnored private var collectAppMemory: (@Sendable () async -> [AppMemory]?)?
+    @ObservationIgnored private var collectProcesses: (@Sendable () async -> ProcessSnapshot?)?
     @ObservationIgnored private var appMemoryTask: Task<Void, Never>?
     @ObservationIgnored private var appMemoryEpoch = 0
     @ObservationIgnored private var stoppingSession = false
@@ -147,7 +147,8 @@ final class Monitor {
         appMemoryState: ReadingState? = nil,
         fanState: ReadingState? = nil,
         collect: (@Sendable () async -> SensorSample)? = nil,
-        collectAppMemory: (@Sendable () async -> [AppMemory]?)? = nil
+        collectAppMemory: (@Sendable () async -> [AppMemory]?)? = nil,
+        collectProcesses: (@Sendable () async -> ProcessSnapshot?)? = nil
     ) {
         self.sensors = TemperatureSensors.byName(sensors)
         self.cpuTemperature = TemperatureSensors.cpuTemperature(from: self.sensors)
@@ -178,6 +179,7 @@ final class Monitor {
         self.appMemoryState = appMemoryState ?? .available(now)
         self.collect = collect
         self.collectAppMemory = collectAppMemory
+        self.collectProcesses = collectProcesses
     }
 
     init(defaults: UserDefaults = .standard, collect: (@Sendable () async -> SensorSample)? = nil) {
@@ -187,6 +189,7 @@ final class Monitor {
         collectAppMemory = {
             await Task.detached(priority: .utility) { MemoryStats.appFootprints().map(MemoryStats.ranked) }.value
         }
+        collectProcesses = { await Task.detached(priority: .utility) { ProcessSampler.snapshot() }.value }
         rate = defaults.string(forKey: Self.rateKey).flatMap(SampleRate.init(rawValue:)) ?? .six
         heatAlerts = HeatAlerts(activitySampler: activitySampler)
         tracksPeak = true
@@ -198,8 +201,10 @@ final class Monitor {
         }
         if let data = defaults.data(forKey: HeatEpisodeRecorder.storageKey),
            var saved = try? JSONDecoder().decode(HeatEpisodeRecorder.self, from: data) {
+            let wasRecording = saved.current != nil
             saved.finish(interrupted: true)
             episodes = saved
+            if wasRecording { saveEpisodes() }
         }
         dailyPeak = defaults.data(forKey: DailyPeak.storageKey).flatMap { try? JSONDecoder().decode(DailyPeak.self, from: $0) }
         schedule()
@@ -259,7 +264,7 @@ final class Monitor {
             let previous = episodes
             episodes.observe(at: now, celsius: cpuTemperature, pressure: thermalState,
                              systemWatts: systemPower, gpuWatts: gpuPower, activity: heatActivity)
-            if episodes != previous, let data = try? JSONEncoder().encode(episodes) { defaults.set(data, forKey: HeatEpisodeRecorder.storageKey) }
+            if episodes != previous { saveEpisodes() }
         }
         coreNames = CoreLayout.names(for: sample.cores)
         updateCPU(ticks: sample.ticks, at: now)
@@ -297,7 +302,7 @@ final class Monitor {
     }
 
     private func sampleHeatActivity(at now: Date) {
-        guard tracksPeak, activityTask == nil,
+        guard tracksPeak, !samplesProcesses, activityTask == nil,
               activityRequestedAt.map({ now.timeIntervalSince($0) >= 30 }) ?? true else { return }
         activityRequestedAt = now
         activityTask = Task { [weak self] in
@@ -328,13 +333,17 @@ final class Monitor {
         if let data = try? JSONEncoder().encode(sessions) { defaults.set(data, forKey: ThermalSessions.storageKey) }
     }
 
+    private func saveEpisodes() {
+        if let data = try? JSONEncoder().encode(episodes) { defaults.set(data, forKey: HeatEpisodeRecorder.storageKey) }
+    }
+
     func updateCPU(ticks: [CPUTicks]?, at now: Date) {
         cpuLoad = nil
         coreLoads = []
         defer { previousTicks = ticks }
         guard let ticks, !ticks.isEmpty else { cpuState = .failed; return }
         guard let previousTicks, previousTicks.count == ticks.count else { cpuState = .loading; return }
-        guard let usage = CPULoad.usage(from: previousTicks.reduce(.zero, +), to: ticks.reduce(.zero, +))
+        guard let usage = CPULoad.usage(from: previousTicks, to: ticks)
         else { cpuState = .failed; return }
         cpuLoad = usage
         cpuState = .available(now)
@@ -372,13 +381,17 @@ final class Monitor {
     }
 
     private func sampleProcesses() {
-        guard processTask == nil else { return }
+        guard processTask == nil, let collectProcesses else { return }
         let epoch = processEpoch
         processTask = Task { [weak self] in
             guard let self else { return }
-            defer { if epoch == processEpoch { processTask = nil } }
+            defer {
+                processTask = nil
+                if epoch != processEpoch, samplesProcesses { sampleProcesses() }
+            }
             for attempt in 0..<2 {
-                let snapshot = await Task.detached(priority: .utility) { ProcessSampler.snapshot() }.value
+                guard !Task.isCancelled else { return }
+                let snapshot = await collectProcesses()
                 guard !Task.isCancelled, epoch == processEpoch, samplesProcesses else { return }
                 guard let snapshot else {
                     processSampler.reset()

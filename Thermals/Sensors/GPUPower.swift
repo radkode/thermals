@@ -40,9 +40,13 @@ struct GPUPowerMeter {
 
     mutating func watts(_ sample: EnergySample) -> Double? {
         defer { previous = sample }
-        guard let previous, previous.unit == sample.unit else { return nil }
-        if sample.energy > previous.energy { advanced = true }
-        return advanced ? GPUPower.watts(from: previous, to: sample) : nil
+        guard let previous, previous.unit == sample.unit, sample.energy >= previous.energy else {
+            advanced = false
+            return nil
+        }
+        guard let watts = GPUPower.watts(from: previous, to: sample) else { return nil }
+        if watts > 0 { advanced = true }
+        return advanced ? watts : nil
     }
 }
 
