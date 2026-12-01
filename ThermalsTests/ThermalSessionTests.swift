@@ -67,9 +67,28 @@ struct ThermalSessionTests {
         #expect(restored.last?.interrupted == true)
         #expect(restored.last?.endedAt == start.addingTimeInterval(110))
         let receipt = try #require(restored.last?.receipt(unit: .fahrenheit))
-        #expect(receipt.contains("Peak CPU: 158°F"))
-        #expect(restored.last?.receipt(unit: .celsius).contains("Peak CPU: 70°C") == true)
+        #expect(receipt.contains("Peak temperature: 158°F"))
+        #expect(restored.last?.receipt(unit: .celsius).contains("Peak temperature: 70°C") == true)
         #expect(receipt.contains("energy: unavailable"))
         #expect(receipt.contains("No process names included"))
+    }
+
+    @Test func elapsedCoverageAndPeakSourceSurviveAClockJumpAndShortSleep() throws {
+        var session = ThermalSession(at: start)
+        session.observe(at: start, celsius: 86, pressure: .serious, watts: 36, source: .die, duration: 0)
+        session.observe(at: start.addingTimeInterval(-590), celsius: 88, pressure: .serious, watts: 36,
+                        source: .pmuFallback, elapsed: 10, duration: 10)
+        session.observe(at: start.addingTimeInterval(400), celsius: 85, pressure: .serious, watts: 36,
+                        source: .die, elapsed: 10, duration: 20, interrupted: true)
+        session.observe(at: start.addingTimeInterval(410), celsius: 86, pressure: .serious, watts: 36,
+                        source: .die, elapsed: 10, duration: 30)
+        let restored = try JSONDecoder().decode(ThermalSession.self, from: JSONEncoder().encode(session))
+        #expect(restored.duration == 30)
+        #expect(restored.hasGaps)
+        #expect(restored.observedSeconds == 20)
+        #expect(restored.pressureSeconds == 20)
+        #expect(abs(restored.energyWh - 0.2) < 0.000001)
+        #expect(restored.peakSource == .pmuFallback)
+        #expect(restored.receipt(unit: .celsius).contains("Peak PMU temperature: 88°C"))
     }
 }

@@ -11,6 +11,7 @@ struct UpdraftRAMBoard: View {
     private var stale: Bool { monitor.memoryState.isStale(at: now, interval: interval) }
     /// Nil unless the last read gave one, so a missing reading never shows an old value.
     private var memory: MemoryReading? { monitor.memoryState.sampledAt == nil ? nil : monitor.memory }
+    private var currentMemory: MemoryReading? { stale ? nil : memory }
     private var caption: String { Updraft.memoryCaption(monitor.memoryState, at: now, interval: interval) }
 
     var body: some View {
@@ -45,13 +46,14 @@ struct UpdraftRAMBoard: View {
         HStack(alignment: .top, spacing: 0) {
             VStack(alignment: .leading, spacing: 4) {
                 title(caption).accessibilityHidden(true)
-                title(memory.map { "\(Int($0.usedPercent.rounded()))% of \(Updraft.installed($0.total)) GB" } ?? "-- of installed")
+                title(currentMemory.map { "\(Int($0.usedPercent.rounded()))% of \(Updraft.installed($0.total)) GB" }
+                      ?? memory.map { "\(Updraft.installed($0.total)) GB installed" } ?? "-- of installed")
             }
             .calm(.leading)
             Spacer(minLength: 0)
             VStack(alignment: .trailing, spacing: 4) {
-                UpdraftStat(name: "Swap", value: memory?.swapUsed.map { $0 == 0 ? "None" : "\(Format.gigabytes($0)) GB" })
-                UpdraftStat(name: "Pressure", value: memory?.pressure?.boardTitle.capitalized, ink: memory?.pressure?.updraftInk ?? .primary)
+                UpdraftStat(name: "Swap", value: currentMemory?.swapUsed.map { $0 == 0 ? "None" : "\(Format.gigabytes($0)) GB" })
+                UpdraftStat(name: "Pressure", value: currentMemory?.pressure?.boardTitle.capitalized, ink: currentMemory?.pressure?.updraftInk ?? .primary)
                     .help("OS pressure indicates memory strain; usage alone does not.")
             }
             .calm(.trailing)
@@ -77,6 +79,7 @@ struct UpdraftRAMBoard: View {
     // MARK: Breakdown
 
     private var breakdown: some View {
+        let memory = currentMemory
         let parts: [(name: String, bytes: UInt64?, used: Bool)] = [
             ("App", memory?.app, true), ("Wired", memory?.wired, true), ("Compressed", memory?.compressed, true),
             ("Cached", memory?.cached, false), ("Free", memory?.free, false),
@@ -84,11 +87,10 @@ struct UpdraftRAMBoard: View {
         return VStack(alignment: .leading, spacing: 0) {
             UpdraftHeading(title: "Memory")
             ForEach(parts, id: \.name) { part in
-                let share = part.bytes.flatMap { bytes in memory.map { Updraft.share(of: bytes, in: $0.total) } } ?? 0
                 UpdraftRow(name: part.name, value: part.bytes.map { "\(Format.gigabytes($0)) GB" } ?? "--",
                            nameInk: part.used ? .secondary : .tertiary, valueInk: part.used ? .primary : .tertiary)
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("\(part.name), \(part.bytes.map(Format.gigabytes) ?? "unavailable") gigabytes, \(Int((share * 100).rounded())) percent of memory")
+                    .accessibilityLabel(Updraft.memoryPartLabel(part.name, bytes: part.bytes, total: memory?.total))
             }
         }
         .help("Used is app, wired and compressed memory. Cached files can be reclaimed; free memory is unused.")
@@ -132,6 +134,13 @@ struct UpdraftRAMBoard: View {
 extension Updraft {
     static func share(of bytes: UInt64, in total: UInt64) -> Double { total > 0 ? Double(bytes) / Double(total) : 0 }
 
+    static func memoryPartLabel(_ name: String, bytes: UInt64?, total: UInt64?) -> String {
+        guard let bytes else { return "\(name), unavailable" }
+        let amount = "\(name), \(Format.gigabytes(bytes)) gigabytes"
+        guard let total, total > 0 else { return amount }
+        return "\(amount), \(Int((share(of: bytes, in: total) * 100).rounded())) percent of memory"
+    }
+
     /// The tank that shows this reading; nil without an installed total to fill.
     static func tank(_ memory: MemoryReading) -> FieldFigure? {
         guard memory.total > 0 else { return nil }
@@ -162,7 +171,7 @@ extension Updraft {
         case .loading: return "Reading memory"
         case .unavailable, .failed: return "Memory unavailable"
         case let .available(date):
-            return state.isStale(at: now, interval: interval) ? "Memory, read \(Int(now.timeIntervalSince(date))) s ago" : "Memory used"
+            return state.isStale(at: now, interval: interval) ? heldCaption("Memory", readAt: date, now: now) : "Memory used"
         }
     }
 

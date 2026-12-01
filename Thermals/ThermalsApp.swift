@@ -12,9 +12,10 @@ struct MenuBarReading: View {
     let unit: TemperatureUnit
     let temperature: Double?
     let load: Double?
-    let thermalState: ProcessInfo.ThermalState
+    let thermalState: ProcessInfo.ThermalState?
     var trend: TemperatureTrend?
     var stale = false
+    var temperatureSource: TemperatureSource?
 
     /// Barlow Condensed has no arrows, so trend parts are drawn as SF Symbols at its cap height.
     private static let arrowSymbols = ["↑": "arrow.up", "↓": "arrow.down"]
@@ -32,7 +33,7 @@ struct MenuBarReading: View {
     }
 
     var parts: [(String, HeatLevel)] {
-        let level = HeatLevel.menuBar(celsius: temperature?.rounded(), thermalState: thermalState)
+        let level = HeatLevel.menuBar(celsius: temperature?.rounded(), thermalState: thermalState ?? .nominal)
         let temp = level.map { (temperature.map { Format.degrees($0, unit: unit) } ?? "--°", $0) }
         let arrow: (String, HeatLevel)? = if temperature != nil, let glyph = trend?.glyph, let level { (glyph, level) } else { nil }
         let cpu = load.map { (Format.percent($0), HeatLevel(loadPercent: ($0 * 100).rounded()).utilization) }
@@ -61,13 +62,14 @@ struct MenuBarReading: View {
     var accessibilityText: String {
         var descriptions = [String]()
         if item != .load {
-            descriptions.append(temperature.map { "CPU \(Format.degrees($0, unit: unit))\(trend.map { ", \($0.spoken)" } ?? "")" } ?? "CPU temperature unavailable")
+            let source = temperatureSource == .pmuFallback ? TemperatureSource.pmuFallback.title : "CPU"
+            descriptions.append(temperature.map { "\(source) \(Format.degrees($0, unit: unit))\(trend.map { ", \($0.spoken)" } ?? "")" } ?? "CPU temperature unavailable")
         }
         if item != .temperature {
             descriptions.append(load.map { "whole-system CPU load \(Format.percent($0))" } ?? "CPU load unavailable")
         }
         if stale { descriptions.append("Readings are stale") }
-        descriptions.append("Thermal pressure \(thermalState.boardTitle.lowercased())")
+        descriptions.append("Thermal pressure \(thermalState?.boardTitle.lowercased() ?? "unavailable")")
         return descriptions.joined(separator: ", ")
     }
 

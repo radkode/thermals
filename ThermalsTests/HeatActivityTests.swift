@@ -18,6 +18,13 @@ struct HeatActivityTests {
         #expect(!sample.isFresh(at: now.addingTimeInterval(-1)))
     }
 
+    @Test func elapsedAttributionAgeDoesNotFollowTheWallClock() {
+        let now = Date.now
+        let activity = HeatActivity(process: ProcessLoad(name: "Xcode", percent: 340), date: now, elapsed: 10)
+        #expect(activity.isFresh(at: now.addingTimeInterval(-600), elapsed: 14))
+        #expect(!activity.isFresh(at: now.addingTimeInterval(1), elapsed: 56))
+    }
+
     @MainActor @Test func simultaneousConsumersShareOneScanAndRecentCPUResultsAreReused() async {
         let counter = ScanCounter()
         let sampler = ActivitySampler { await counter.read() }

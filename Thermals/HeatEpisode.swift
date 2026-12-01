@@ -7,11 +7,13 @@ struct HeatEpisode: Codable, Equatable, Identifiable {
     var endedAt: Date?
     var interrupted = false
     var peak: Double?
+    var peakSource: TemperatureSource?
+    var elapsedSeconds: TimeInterval?
     var pressureSeconds: TimeInterval = 0
     var systemWatts: Double?
     var gpuWatts: Double?
     var topCPU: String?
-    var duration: TimeInterval { max(0, lastObservedAt.timeIntervalSince(startedAt)) }
+    var duration: TimeInterval { elapsedSeconds ?? max(0, lastObservedAt.timeIntervalSince(startedAt)) }
 }
 
 struct HeatEpisodeRecorder: Codable, Equatable {
@@ -20,36 +22,45 @@ struct HeatEpisodeRecorder: Codable, Equatable {
     private(set) var current: HeatEpisode?
     private(set) var recent: [HeatEpisode] = []
     private var previousPressure = false
-    private var recoveredAt: Date?
+    private var recoverySeconds: TimeInterval?
 
     mutating func observe(at date: Date, celsius: Double?, pressure: ProcessInfo.ThermalState,
-                          systemWatts: Double?, gpuWatts: Double?, activity: HeatActivity?) {
+                          systemWatts: Double?, gpuWatts: Double?, activity: HeatActivity?,
+                          source: TemperatureSource? = nil, elapsed: TimeInterval? = nil, interrupted: Bool = false,
+                          observationSeconds: TimeInterval? = nil) {
         let pressured = pressure == .serious || pressure == .critical
+        let activeProcess = activity.flatMap { $0.isFresh(at: date, elapsed: observationSeconds) ? $0.process?.name : nil }
+        var gap: TimeInterval = 0
         if let current {
-            let gap = date.timeIntervalSince(current.lastObservedAt)
-            if gap < 0 || gap > Self.maximumGap || (celsius == nil && !pressured) { finish(interrupted: true) }
+            gap = elapsed ?? date.timeIntervalSince(current.lastObservedAt)
+            if interrupted || !(0...Self.maximumGap).contains(gap) || (celsius == nil && !pressured) {
+                finish(interrupted: true)
+                gap = 0
+            }
         }
         if current == nil {
             guard (celsius ?? 0) >= 85 || pressured else { return }
             current = HeatEpisode(startedAt: date, lastObservedAt: date)
         }
         guard var episode = current else { return }
-        if pressured && previousPressure { episode.pressureSeconds += max(0, date.timeIntervalSince(episode.lastObservedAt)) }
+        episode.elapsedSeconds = episode.duration + gap
+        if pressured && previousPressure { episode.pressureSeconds += gap }
         episode.lastObservedAt = date
         if let celsius, episode.peak.map({ celsius > $0 }) ?? true {
             episode.peak = celsius
-            episode.topCPU = activity.flatMap { $0.isFresh(at: date) ? $0.process?.name : nil }
-        } else if episode.topCPU == nil, let activity, activity.isFresh(at: date) {
-            episode.topCPU = activity.process?.name
+            episode.peakSource = source
+            episode.topCPU = activeProcess
+        } else if episode.topCPU == nil {
+            episode.topCPU = activeProcess
         }
         if let systemWatts { episode.systemWatts = max(episode.systemWatts ?? 0, systemWatts) }
         if let gpuWatts { episode.gpuWatts = max(episode.gpuWatts ?? 0, gpuWatts) }
         current = episode
         previousPressure = pressured
         if let celsius, celsius < 75, !pressured {
-            recoveredAt = recoveredAt ?? date
-            if date.timeIntervalSince(recoveredAt!) >= 30 { finish(interrupted: false) }
-        } else { recoveredAt = nil }
+            recoverySeconds = recoverySeconds.map { $0 + gap } ?? 0
+            if (recoverySeconds ?? 0) >= 30 { finish(interrupted: false) }
+        } else { recoverySeconds = nil }
     }
 
     mutating func finish(interrupted: Bool) {
@@ -60,7 +71,7 @@ struct HeatEpisodeRecorder: Codable, Equatable {
         recent = Array(recent.prefix(8))
         current = nil
         previousPressure = false
-        recoveredAt = nil
+        recoverySeconds = nil
     }
 }
 
@@ -72,6 +83,7 @@ extension HeatEpisode {
         let power = systemWatts.map { " Peak system \(Format.watts($0))." } ?? ""
         let gpu = gpuWatts.map { " Peak GPU \(Format.watts($0))." } ?? ""
         let activity = topCPU.map { " Top CPU sampled: \($0)." } ?? ""
-        return "\(Format.clock(startedAt)) · \(Format.duration(duration)) observed · peak \(peak.map { Format.degrees($0, unit: unit) } ?? "unavailable"). Serious/critical pressure: \(Format.duration(pressureSeconds)).\(power)\(gpu)\(activity)\(interrupted ? " Recording interrupted; unobserved time excluded." : "")"
+        let temperature = peak.map { "\(Format.degrees($0, unit: unit))\(peakSource.map { " (\($0.title))" } ?? "")" } ?? "unavailable"
+        return "\(Format.clock(startedAt)) · \(Format.duration(duration)) observed · peak \(temperature). Serious/critical pressure: \(Format.duration(pressureSeconds)).\(power)\(gpu)\(activity)\(interrupted ? " Recording interrupted; unobserved time excluded." : "")"
     }
 }

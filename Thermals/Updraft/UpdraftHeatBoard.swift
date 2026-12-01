@@ -18,8 +18,11 @@ struct UpdraftHeatBoard: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var stale: Bool { monitor.temperatureState.isStale(at: now, interval: interval) }
+    private var batchCurrent: Bool { monitor.sensorBatchState.isCurrent(at: now, interval: interval) }
+    private var load: Double? { monitor.cpuState.isCurrent(at: now, interval: interval) ? monitor.cpuLoad : nil }
     private var caption: String {
-        Updraft.heatCaption(monitor.temperatureState, trend: TemperatureTrend(monitor.history, now: now), at: now, interval: interval)
+        Updraft.heatCaption(monitor.temperatureState, trend: TemperatureTrend(monitor.history, now: now), at: now, interval: interval,
+                            source: monitor.selectedTemperature?.source)
     }
     /// Nil unless the last read gave one, so a missing reading never shows an old value.
     private var celsius: Double? { monitor.temperatureState.sampledAt == nil ? nil : monitor.cpuTemperature }
@@ -32,7 +35,7 @@ struct UpdraftHeatBoard: View {
             UpdraftHistory(
                 values: monitor.history,
                 state: monitor.temperatureState,
-                name: "CPU temperature",
+                name: "Temperature",
                 ramp: Updraft.heat,
                 position: { HeatLevel(celsius: $0).position },
                 span: 22,
@@ -61,14 +64,15 @@ struct UpdraftHeatBoard: View {
     private var readings: some View {
         HStack(alignment: .top, spacing: 0) {
             VStack(alignment: .leading, spacing: 4) {
-                UpdraftStat(name: "Power", value: monitor.systemPower.map(Updraft.watts))
-                UpdraftStat(name: "GPU", value: monitor.gpuPower.map(Updraft.watts))
+                UpdraftStat(name: "Power", value: batchCurrent ? monitor.systemPower.map(Updraft.watts) : nil)
+                UpdraftStat(name: "GPU", value: batchCurrent ? monitor.gpuPower.map(Updraft.watts) : nil)
             }
             .calm(.leading)
             Spacer(minLength: 0)
             VStack(alignment: .trailing, spacing: 4) {
-                UpdraftStat(name: "Load", value: monitor.cpuLoad.map(Format.percent))
-                UpdraftStat(name: "Pressure", value: monitor.thermalState.boardTitle.capitalized, ink: monitor.thermalState.updraftInk)
+                UpdraftStat(name: "Load", value: load.map(Format.percent))
+                UpdraftStat(name: "Pressure", value: batchCurrent ? monitor.thermalState.boardTitle.capitalized : nil,
+                            ink: batchCurrent ? monitor.thermalState.updraftInk : .primary)
                     .help("Thermal pressure is macOS's assessment, not a temperature limit.")
             }
             .calm(.trailing)
@@ -87,7 +91,7 @@ struct UpdraftHeatBoard: View {
     private var notice: String? {
         switch monitor.temperatureState {
         case .unavailable:
-            "This Mac is not reporting a CPU die temperature." + (monitor.cpuLoad == nil ? "" : " Load and pressure are still live.")
+            "This Mac is not reporting a CPU temperature." + (load != nil && batchCurrent ? " Load and pressure are still live." : "")
         case .failed: "The temperature reading failed."
         case .loading, .available: nil
         }
@@ -104,13 +108,15 @@ struct UpdraftHeatBoard: View {
                 .help("Fan readings are unavailable. Support varies by Mac and macOS version. Restart Thermals if this worked before.")
             } else if monitor.fanState == .loading {
                 row("Fans", nil)
+            } else if !monitor.fans.isEmpty, !monitor.fanState.isCurrent(at: now, interval: interval) {
+                row("Fans", "Stale")
             } else if let fans = Updraft.fans(monitor.fans) {
                 UpdraftRow(name: "Fans", value: fans)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(monitor.fans.map(\.spoken).joined(separator: ". "))
                     .help(monitor.fans.map(\.spoken).joined(separator: "\n"))
             }
-            row("Power source", monitor.powerSource.map(Updraft.powerSource))
+            row("Power source", batchCurrent ? monitor.powerSource.map(Updraft.powerSource) : nil)
                 .help("Power source reported by macOS. Adapter watts describe the attached adapter, not current charging or system power. Charging can contribute heat.")
             peak
         }
@@ -126,7 +132,7 @@ struct UpdraftHeatBoard: View {
         let peak = monitor.dailyPeak.flatMap { $0.isToday(at: now) ? $0 : nil }
         let value = peak.map { ([Format.degrees($0.celsius, unit: unit), Format.clock($0.date)] + [$0.culprit].compactMap { $0 }).joined(separator: " · ") }
         return row("Peak today", value)
-            .help("Hottest CPU die reading since midnight\(peak?.culprit.map { ", with \($0) using the most CPU around then" } ?? "").")
+            .help("Highest \(peak?.source?.title ?? "temperature") reading since midnight\(peak?.culprit.map { ", with \($0) using the most CPU around then" } ?? "").")
     }
 
     // MARK: Running now
@@ -197,8 +203,9 @@ struct UpdraftHeatBoard: View {
     }
 
     private var sensors: some View {
-        UpdraftDisclosure(name: "All sensors", value: monitor.sensors.isEmpty ? "--" : "\(monitor.sensors.count)", isOpen: isOpen(.sensors)) {
-            ForEach(monitor.sensors, id: \.name) { sensor in
+        let currentSensors = batchCurrent ? monitor.sensors : []
+        return UpdraftDisclosure(name: "All sensors", value: currentSensors.isEmpty ? "--" : "\(currentSensors.count)", isOpen: isOpen(.sensors)) {
+            ForEach(currentSensors, id: \.name) { sensor in
                 let level = HeatLevel(celsius: sensor.celsius.rounded())
                 let degrees = Format.degrees(sensor.celsius, unit: unit)
                 UpdraftRow(name: sensor.title, value: sensor.isCPUDie ? "\(level.band.title.capitalized) · \(degrees)" : degrees,
@@ -206,7 +213,7 @@ struct UpdraftHeatBoard: View {
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("\(sensor.title), \(degrees), \(sensor.isCPUDie ? level.band.title.lowercased() + " CPU reference band" : "unbanded reading")")
             }
-            if monitor.sensors.isEmpty { UpdraftNote("No temperature sensors available.") }
+            if currentSensors.isEmpty { UpdraftNote(batchCurrent ? "No temperature sensors available." : "No current sensor readings.") }
             UpdraftNote("CPU bands are reference ranges.")
                 .help("Bands apply only to CPU die sensors, not hardware safety limits.")
         }
@@ -318,17 +325,19 @@ extension Updraft {
     }
 
     /// What the large number is, and what it is doing.
-    static func heatCaption(_ state: ReadingState, trend: TemperatureTrend?, at now: Date, interval: TimeInterval) -> String {
+    static func heatCaption(_ state: ReadingState, trend: TemperatureTrend?, at now: Date, interval: TimeInterval,
+                            source: TemperatureSource? = nil) -> String {
+        let name = source?.title ?? "CPU die"
         switch state {
         case .loading: return "Reading the sensors"
         case .unavailable, .failed: return "CPU die unavailable"
         case let .available(date):
-            if state.isStale(at: now, interval: interval) { return "CPU die, read \(Int(now.timeIntervalSince(date))) s ago" }
+            if state.isStale(at: now, interval: interval) { return heldCaption(name, readAt: date, now: now) }
             return switch trend {
-            case .rising: "CPU die, rising"
-            case .falling: "CPU die, cooling"
-            case .steady: "CPU die, steady"
-            case nil: "CPU die"
+            case .rising: "\(name), rising"
+            case .falling: "\(name), cooling"
+            case .steady: "\(name), steady"
+            case nil: name
             }
         }
     }

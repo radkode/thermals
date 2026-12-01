@@ -10,6 +10,17 @@ struct SensorReading: Identifiable, Equatable {
     var isCPUDie: Bool { name.hasPrefix("PMU tdie") }
 }
 
+enum TemperatureSource: String, Codable {
+    case die, pmuFallback
+
+    var title: String { self == .die ? "CPU die" : "PMU temperature" }
+}
+
+struct CPUTemperature: Equatable {
+    let celsius: Double
+    let source: TemperatureSource
+}
+
 enum TemperatureSensors {
     static let plausibleRange = 1.0...130.0
 
@@ -33,11 +44,13 @@ enum TemperatureSensors {
     }
 
     /// Hottest CPU die reading. Prefers `tdie` sensors, falls back to other PMU sensors, never guesses from battery or storage.
-    static func cpuTemperature(from readings: [SensorReading]) -> Double? {
+    static func cpuTemperature(from readings: [SensorReading]) -> CPUTemperature? {
         let usable = usable(readings)
-        let dies = usable.filter { $0.name.localizedCaseInsensitiveContains("tdie") }
-        let pmu = usable.filter { $0.name.hasPrefix("PMU") }
-        return (dies.isEmpty ? pmu : dies).map(\.celsius).max()
+        if let die = usable.filter({ $0.name.localizedCaseInsensitiveContains("tdie") }).map(\.celsius).max() {
+            return CPUTemperature(celsius: die, source: .die)
+        }
+        return usable.filter { $0.name.hasPrefix("PMU") }.map(\.celsius).max()
+            .map { CPUTemperature(celsius: $0, source: .pmuFallback) }
     }
 }
 

@@ -70,6 +70,7 @@ jobs:
           xcodegen generate
           xcodebuild -project Thermals.xcodeproj -scheme Thermals -destination 'platform=macOS' -derivedDataPath build test
           scripts/check-licenses.sh build/Build/Products/Debug/Thermals.app
+          python3 -B scripts/test-release-delivery.py
 
   release:
     needs: [check, preflight]

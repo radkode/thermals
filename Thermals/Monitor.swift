@@ -4,6 +4,8 @@ import Observation
 struct TimedValue: Equatable {
     let date: Date
     let value: Double
+    var segment = 0
+    var source: TemperatureSource?
 }
 
 enum ReadingState: Equatable {
@@ -14,8 +16,10 @@ enum ReadingState: Equatable {
     }
 
     func isStale(at now: Date, interval: TimeInterval) -> Bool {
-        sampledAt.map { now.timeIntervalSince($0) > max(15, interval * 2) } ?? false
+        sampledAt.map { !(-2...max(15, interval * 2)).contains(now.timeIntervalSince($0)) } ?? false
     }
+
+    func isCurrent(at now: Date, interval: TimeInterval) -> Bool { sampledAt != nil && !isStale(at: now, interval: interval) }
 }
 
 @MainActor
@@ -24,7 +28,8 @@ final class Monitor {
     /// How far back the LAST 3 MIN meters reach, whatever the sampling rate.
     nonisolated static let historyWindow: TimeInterval = 180
 
-    private(set) var cpuTemperature: Double?
+    private(set) var selectedTemperature: CPUTemperature?
+    var cpuTemperature: Double? { selectedTemperature?.celsius }
     private(set) var cpuLoad: Double?
     private(set) var sensors: [SensorReading] = []
     private(set) var thermalState = ProcessInfo.processInfo.thermalState
@@ -55,6 +60,7 @@ final class Monitor {
     private(set) var cpuState = ReadingState.loading
     private(set) var memoryState = ReadingState.loading
     private(set) var fanState = ReadingState.loading
+    private(set) var sensorBatchState = ReadingState.loading
     private(set) var processState = ReadingState.loading
     private(set) var appMemoryState = ReadingState.loading
 
@@ -102,11 +108,16 @@ final class Monitor {
     @ObservationIgnored private var stoppingSession = false
     /// Live monitors only; previews keep a fixed peak and never sample or persist.
     @ObservationIgnored private var tracksPeak = false
-    @ObservationIgnored private var peakSampledAt: Date?
+    @ObservationIgnored private var peakSampledAt: TimeInterval?
     @ObservationIgnored private var peakTask: Task<Void, Never>?
     @ObservationIgnored private let activitySampler = ActivitySampler()
     @ObservationIgnored private var activityTask: Task<Void, Never>?
-    @ObservationIgnored private var activityRequestedAt: Date?
+    @ObservationIgnored private var activityRequestedAt: TimeInterval?
+    @ObservationIgnored private var previousObservation: (date: Date, seconds: TimeInterval)?
+    @ObservationIgnored private var sessionStartedAt: TimeInterval?
+    @ObservationIgnored private var sleepGeneration = 0
+    @ObservationIgnored private var sleeping = false
+    @ObservationIgnored private var interrupted = false
     @ObservationIgnored private var coreNames: [(logicalID: Int, name: String, cluster: CoreCluster?)] = []
     @ObservationIgnored private let processSampler = ProcessSampler()
     @ObservationIgnored private var previousTicks: [CPUTicks]?
@@ -151,7 +162,7 @@ final class Monitor {
         collectProcesses: (@Sendable () async -> ProcessSnapshot?)? = nil
     ) {
         self.sensors = TemperatureSensors.byName(sensors)
-        self.cpuTemperature = TemperatureSensors.cpuTemperature(from: self.sensors)
+        selectedTemperature = TemperatureSensors.cpuTemperature(from: self.sensors)
         self.cpuLoad = cpuLoad
         self.thermalState = thermalState
         self.history = history
@@ -175,6 +186,7 @@ final class Monitor {
         cpuState = cpuLoad == nil ? .unavailable : .available(now)
         self.memoryState = memoryState ?? (memory == nil ? .unavailable : .available(now))
         self.fanState = fanState ?? .available(now)
+        sensorBatchState = .available(now)
         self.processState = processState ?? .available(now)
         self.appMemoryState = appMemoryState ?? .available(now)
         self.collect = collect
@@ -212,7 +224,7 @@ final class Monitor {
             await self?.refresh()
             #if DEBUG
             if CommandLine.arguments.contains("-heatAlertTest"), let self {
-                heatAlerts?.send(celsius: cpuTemperature, thermalState: thermalState)
+                heatAlerts?.send(selectedTemperature, thermalState: thermalState)
             }
             #endif
             try? await Task.sleep(for: .seconds(1))
@@ -230,61 +242,102 @@ final class Monitor {
     }
 
     func refresh() async {
+        guard !sleeping else { return }
         if let refreshTask { await refreshTask.value; return }
         guard let collect else { return }
+        let generation = sleepGeneration
         let task = Task { [weak self] in
             let sample = await collect()
-            self?.apply(sample)
-            self?.refreshTask = nil
+            guard let self else { return }
+            if generation == sleepGeneration { apply(sample) }
+            refreshTask = nil
         }
         refreshTask = task
         await task.value
     }
 
+    func prepareForSleep() {
+        sleeping = true
+        sleepGeneration += 1
+        interrupted = true
+        previousTicks = nil
+        if episodes.current != nil {
+            episodes.finish(interrupted: true)
+            saveEpisodes()
+        }
+    }
+
+    func resumeAfterSleep() async {
+        if !sleeping { return }
+        sleeping = false
+        await refreshTask?.value
+        if interrupted { await refresh() }
+    }
+
     private func apply(_ sample: SensorSample) {
         let now = sample.date
+        let seconds = sample.observationSeconds
+        let elapsed = previousObservation.map { seconds - $0.seconds }
+        if let previousObservation, let elapsed, abs(now.timeIntervalSince(previousObservation.date) - elapsed) > 2 {
+            history.removeAll()
+            loadHistory.removeAll()
+            memoryHistory.removeAll()
+            heatActivity = nil
+        }
+        previousObservation = (now, seconds)
+        let resumed = interrupted
+        interrupted = false
+        sensorBatchState = .available(now)
         sensors = sample.sensors
-        cpuTemperature = TemperatureSensors.cpuTemperature(from: sensors)
+        selectedTemperature = TemperatureSensors.cpuTemperature(from: sensors)
         temperatureState = cpuTemperature == nil ? .unavailable : .available(now)
         thermalState = sample.thermalState
         memory = sample.memory
         memoryState = memory == nil ? .failed : .available(now)
-        heatAlerts?.observe(celsius: cpuTemperature, thermalState: thermalState)
+        heatAlerts?.observe(selectedTemperature, thermalState: thermalState, at: seconds, interrupted: resumed)
         let fanReadings = sample.fans
         fans = fanReadings ?? []
-        fanState = fanReadings == nil ? .unavailable : .available(now)
+        if let fanReadings {
+            fanState = fanReadings.isEmpty || fanReadings.contains { $0.rpm != nil } ? .available(now) : .failed
+        } else { fanState = .unavailable }
         systemPower = sample.systemPower
         powerSource = sample.powerSource
         gpuPower = sample.gpuPower
         if tracksPeak {
             if sessions.current != nil {
-                sessions.observe(at: now, celsius: cpuTemperature, pressure: thermalState, watts: systemPower)
+                let duration = sessionStartedAt.flatMap { start in sample.elapsed.map { max(0, $0 - start) } }
+                sessions.observe(at: now, celsius: cpuTemperature, pressure: thermalState, watts: systemPower,
+                                 source: selectedTemperature?.source, elapsed: elapsed, duration: duration, interrupted: resumed)
                 saveSessions()
             }
             let previous = episodes
             episodes.observe(at: now, celsius: cpuTemperature, pressure: thermalState,
-                             systemWatts: systemPower, gpuWatts: gpuPower, activity: heatActivity)
+                             systemWatts: systemPower, gpuWatts: gpuPower, activity: heatActivity,
+                             source: selectedTemperature?.source, elapsed: elapsed, interrupted: resumed, observationSeconds: sample.elapsed)
             if episodes != previous { saveEpisodes() }
         }
         coreNames = CoreLayout.names(for: sample.cores)
         updateCPU(ticks: sample.ticks, at: now)
-        if let cpuTemperature { history.append(TimedValue(date: now, value: cpuTemperature)) }
-        if tracksPeak, let cpuTemperature { trackPeak(cpuTemperature, at: now) }
-        if let memory { memoryHistory.append(TimedValue(date: now, value: memory.usedPercent)) }
+        if let selectedTemperature {
+            history.append(TimedValue(date: now, value: selectedTemperature.celsius, segment: sleepGeneration, source: selectedTemperature.source))
+            if tracksPeak { trackPeak(selectedTemperature, at: now, seconds: seconds) }
+        }
+        if let memory { memoryHistory.append(TimedValue(date: now, value: memory.usedPercent, segment: sleepGeneration)) }
         pruneHistory(at: now)
         if HeatActivity.shouldSample(celsius: cpuTemperature, pressure: thermalState,
                                      trend: TemperatureTrend(history, now: now)) {
-            sampleHeatActivity(at: now)
+            sampleHeatActivity(at: seconds)
         }
         if samplesAppMemory { sampleAppMemory() }
         if samplesProcesses { sampleProcesses() }
     }
 
-    private func trackPeak(_ celsius: Double, at now: Date) {
-        let peak = DailyPeak.updated(dailyPeak, celsius: celsius, at: now)
+    private func trackPeak(_ temperature: CPUTemperature, at now: Date, seconds: TimeInterval) {
+        let peak = DailyPeak.updated(dailyPeak, celsius: temperature.celsius, source: temperature.source, at: now)
         if peak != dailyPeak { setPeak(peak) }
-        guard peakTask == nil, peak.needsAttribution(at: now, lastSampled: peakSampledAt) else { return }
-        peakSampledAt = now
+        guard peakTask == nil, peak.needsAttribution(at: now, lastSampled: nil),
+              peakSampledAt.map({ seconds - $0 >= DailyPeak.attributionInterval }) ?? true else { return }
+        peakSampledAt = seconds
         let date = peak.date
         peakTask = Task { [weak self] in
             guard let self else { return }
@@ -301,9 +354,9 @@ final class Monitor {
         if let data = try? JSONEncoder().encode(peak) { defaults.set(data, forKey: DailyPeak.storageKey) }
     }
 
-    private func sampleHeatActivity(at now: Date) {
+    private func sampleHeatActivity(at now: TimeInterval) {
         guard tracksPeak, !samplesProcesses, activityTask == nil,
-              activityRequestedAt.map({ now.timeIntervalSince($0) >= 30 }) ?? true else { return }
+              activityRequestedAt.map({ now - $0 >= 30 }) ?? true else { return }
         activityRequestedAt = now
         activityTask = Task { [weak self] in
             guard let self else { return }
@@ -316,6 +369,7 @@ final class Monitor {
         await refreshTask?.value
         guard tracksPeak, sessions.current == nil else { return }
         sessions.start(at: .now)
+        sessionStartedAt = SensorSample.elapsedNow
         await refresh()
     }
 
@@ -326,6 +380,7 @@ final class Monitor {
         await refreshTask?.value
         await refresh()
         sessions.finish()
+        sessionStartedAt = nil
         saveSessions()
     }
 
@@ -354,7 +409,7 @@ final class Monitor {
             else { return nil }
             return CoreLoad(name: core.name, cluster: core.cluster, usage: usage)
         }
-        loadHistory.append(TimedValue(date: now, value: usage * 100))
+        loadHistory.append(TimedValue(date: now, value: usage * 100, segment: sleepGeneration))
     }
 
     func pruneHistory(at now: Date) {
@@ -402,9 +457,9 @@ final class Monitor {
                 }
                 if let sample = processSampler.sample(snapshot) {
                     processes = sample.ranked
-                    processState = .available(.now)
-                    activitySampler.record(sample.ranked.first, at: .now)
-                    heatActivity = HeatActivity(process: sample.ranked.first, date: .now)
+                    let date = Date.now
+                    processState = .available(date)
+                    heatActivity = activitySampler.record(sample.ranked.first, at: date, elapsed: SensorSample.elapsedNow)
                     hiddenLoad = cpuLoad.map { Self.hiddenLoad(totalFraction: $0, cores: coreLoads.count, visibleTotal: sample.visibleTotal) }
                     return
                 }

@@ -7,6 +7,7 @@ struct DailyPeak: Codable, Equatable {
     var culprit: String?
     /// The peak `date` the culprit was sampled for; behind `date` once the peak has risen since.
     var attributedDate: Date?
+    var source: TemperatureSource?
 
     /// Below WARM the busiest process says nothing about heat.
     static let attributionFloor = 50.0
@@ -20,20 +21,21 @@ struct DailyPeak: Codable, Equatable {
     /// A new day starts a new peak. Within a day the peak moves only when the displayed whole degree rises, keeping the time it
     /// first reached that degree. A culprit sampled within `attributionWindow` carries over until a fresh sample, since a
     /// climbing peak is usually one workload; an older one is dropped.
-    static func updated(_ peak: DailyPeak?, celsius: Double, at now: Date, calendar: Calendar = .current) -> DailyPeak {
-        guard let peak, calendar.isDate(peak.date, inSameDayAs: now) else { return DailyPeak(celsius: celsius, date: now) }
+    static func updated(_ peak: DailyPeak?, celsius: Double, source: TemperatureSource? = nil,
+                        at now: Date, calendar: Calendar = .current) -> DailyPeak {
+        guard let peak, calendar.isDate(peak.date, inSameDayAs: now) else { return DailyPeak(celsius: celsius, date: now, source: source) }
         guard celsius.rounded() > peak.celsius.rounded() else { return peak }
-        guard let sampled = peak.attributedDate, now.timeIntervalSince(sampled) <= attributionWindow else {
-            return DailyPeak(celsius: celsius, date: now)
+        guard let sampled = peak.attributedDate, (0...attributionWindow).contains(now.timeIntervalSince(sampled)) else {
+            return DailyPeak(celsius: celsius, date: now, source: source)
         }
-        return DailyPeak(celsius: celsius, date: now, culprit: peak.culprit, attributedDate: sampled)
+        return DailyPeak(celsius: celsius, date: now, culprit: peak.culprit, attributedDate: sampled, source: source)
     }
 
     /// Sample processes when the peak is warm, its culprit predates it, and the last sample is at least `attributionInterval` old.
     func needsAttribution(at now: Date, lastSampled: Date?) -> Bool {
         celsius.rounded() >= Self.attributionFloor
             && attributedDate != date
-            && now.timeIntervalSince(date) <= Self.attributionWindow
+            && (0...Self.attributionWindow).contains(now.timeIntervalSince(date))
             && (lastSampled.map { now.timeIntervalSince($0) >= Self.attributionInterval } ?? true)
     }
 

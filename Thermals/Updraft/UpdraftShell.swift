@@ -105,6 +105,11 @@ struct UpdraftShell<Content: View, UpdateRow: View>: View {
 }
 
 extension Updraft {
+    static func heldCaption(_ name: String, readAt date: Date, now: Date) -> String {
+        let age = Int(now.timeIntervalSince(date))
+        return age < 0 ? "\(name), stale" : "\(name), read \(age) s ago"
+    }
+
     /// The footer's account of how old the board's reading is.
     static func freshness(_ state: ReadingState, board: BoardKind, at now: Date, interval: TimeInterval) -> String {
         switch state {
@@ -117,8 +122,9 @@ extension Updraft {
             case .ram: "Memory unavailable"
             }
         case let .available(date):
-            let age = max(0, Int(now.timeIntervalSince(date)))
-            return state.isStale(at: now, interval: interval) ? "Stale \(age) s" : "Read \(age) s ago"
+            let age = Int(now.timeIntervalSince(date))
+            if state.isStale(at: now, interval: interval) { return age < 0 ? "Stale" : "Stale \(age) s" }
+            return "Read \(max(0, age)) s ago"
         }
     }
 }

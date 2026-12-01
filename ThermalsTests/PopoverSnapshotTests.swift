@@ -157,6 +157,9 @@ struct PopoverSnapshotTests {
 
     @Test(.enabled(if: directory != nil))
     func renderStates() throws {
+        let now = PreviewMonitors.referenceDate
+        let pmu = Monitor(sensors: [SensorReading(id: 1, name: "PMU tdev1", celsius: 73)], cpuLoad: 0.4,
+                          thermalState: .nominal, history: [], systemPower: 22, sampledAt: now)
         let states: [(String, Monitor, BoardKind)] = [
             ("cool", PreviewMonitors.cool(), .heat),
             ("hot", PreviewMonitors.hot(), .heat),
@@ -166,6 +169,8 @@ struct PopoverSnapshotTests {
             ("session-receipt", PreviewMonitors.sessionReceipt(), .heat),
             ("session-recording", PreviewMonitors.sessionReceipt(recording: true), .heat),
             ("no-sensors", PreviewMonitors.noSensors(), .heat),
+            ("pmu-temperature", pmu, .heat),
+            ("pmu-companion", pmu, .cpu),
             ("cpu-cool", PreviewMonitors.cool(), .cpu),
             ("cpu-hot", PreviewMonitors.hot(), .cpu),
             ("ram-cool", PreviewMonitors.cool(), .ram),

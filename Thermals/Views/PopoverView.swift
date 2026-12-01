@@ -79,13 +79,22 @@ struct PopoverView: View {
     }
 
     private func shell(at now: Date, @ViewBuilder content: () -> some View) -> some View {
-        let held = !settingsOpen && fieldMode(at: now) == .held
+        let interval = monitor.rate.seconds
+        let held = fieldMode(at: now) == .held
+        let companions: [ReadingState] = switch board {
+        case .heat: [monitor.sensorBatchState, monitor.cpuState, monitor.fanState]
+        case .cpu: [monitor.sensorBatchState, monitor.temperatureState]
+        case .ram: []
+        }
+        let companionsStale = companions.contains { $0.isStale(at: now, interval: interval) }
+        let freshness = companionsStale && !held ? "Some readings are stale" : Updraft.freshness(readingState, board: board, at: now, interval: interval)
+        let retryName = held ? "Retry \(board.source) reading" : "Retry readings"
         return UpdraftShell(
             board: Binding(get: { board }, set: { storedBoard = $0; showsSettings = false }),
             settingsOpen: settingsOpen,
             toggleSettings: { showsSettings.toggle() },
-            freshness: settingsOpen ? "⌘, Settings" : Updraft.freshness(readingState, board: board, at: now, interval: monitor.rate.seconds),
-            retry: held ? ("Retry \(board.source) reading", { Task { await monitor.refresh() } }) : nil,
+            freshness: settingsOpen ? "⌘, Settings" : freshness,
+            retry: !settingsOpen && (held || companionsStale) ? (retryName, { Task { await monitor.refresh() } }) : nil,
             contentSpacing: settingsOpen ? 12 : 6,
             content: content
         ) {

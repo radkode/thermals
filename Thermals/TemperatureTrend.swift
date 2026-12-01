@@ -13,7 +13,9 @@ enum TemperatureTrend: Equatable {
 
     /// Nil until there are enough recent readings to judge.
     init?(_ readings: [TimedValue], now: Date) {
-        let recent = readings.filter { (0...Self.window).contains(now.timeIntervalSince($0.date)) }
+        let eligible = readings.filter { (0...Self.window).contains(now.timeIntervalSince($0.date)) }
+        guard let lastReading = readings.last else { return nil }
+        let recent = eligible.reversed().prefix { $0.segment == lastReading.segment && $0.source == lastReading.source }.reversed()
         guard recent.count >= 3, let first = recent.map(\.date).min(), let last = recent.map(\.date).max(),
               last.timeIntervalSince(first) >= Self.minimumSpan
         else { return nil }

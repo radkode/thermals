@@ -29,12 +29,12 @@ struct CPUTemperatureTests {
 
     @Test func picksHottestDieSensor() {
         let input = readings([("PMU tdie1", 50), ("PMU tdie2", 62.5), ("PMU tcal", 51.8), ("NAND CH0 temp", 70), ("gas gauge battery", 30)])
-        #expect(TemperatureSensors.cpuTemperature(from: input) == 62.5)
+        #expect(TemperatureSensors.cpuTemperature(from: input) == CPUTemperature(celsius: 62.5, source: .die))
     }
 
     @Test func fallsBackToPMUSensorsExcludingCalibration() {
         let input = readings([("PMU tdev1", 45), ("PMU tcal", 51.8), ("NAND CH0 temp", 40)])
-        #expect(TemperatureSensors.cpuTemperature(from: input) == 45)
+        #expect(TemperatureSensors.cpuTemperature(from: input) == CPUTemperature(celsius: 45, source: .pmuFallback))
     }
 
     @Test func returnsNilWithoutCPUSensors() {
@@ -49,7 +49,7 @@ struct CPUTemperatureTests {
 
     @Test func ignoresImplausibleReadings() {
         let input = readings([("PMU tdie1", 0), ("PMU tdie2", 200), ("PMU tdie3", 48)])
-        #expect(TemperatureSensors.cpuTemperature(from: input) == 48)
+        #expect(TemperatureSensors.cpuTemperature(from: input) == CPUTemperature(celsius: 48, source: .die))
     }
 }
 
@@ -538,6 +538,31 @@ struct PressurePresentationTests {
 
 @MainActor
 struct UXPresentationTests {
+    @Test func spokenHistoryFollowsTheWindowActuallyPlotted() throws {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let newest = now.addingTimeInterval(-3)
+        let readings: [TimedValue] = (0...30).map { index in
+            let seconds: TimeInterval = Double(index - 30) * 6
+            let value: Double = index == 0 ? 100 : 40 + Double(index - 1) / 2
+            return TimedValue(date: newest.addingTimeInterval(seconds), value: value)
+        }
+        let live = try #require(HistoryTrace(readings, end: newest, span: 22, gap: 15))
+        #expect(live.direction == "Falling across the sampled period")
+        #expect(live.readings == 40...100)
+        let stale = try #require(HistoryTrace(readings, end: now.addingTimeInterval(18), span: 22, gap: 15))
+        #expect(stale.direction == "Rising across the sampled period")
+        #expect(stale.readings.upperBound == 54.5)
+    }
+
+    @Test func historyBreaksAcrossSleepAndTemperatureSources() throws {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let readings = [TimedValue(date: now.addingTimeInterval(-12), value: 55, source: .die),
+                        TimedValue(date: now.addingTimeInterval(-6), value: 48, segment: 1, source: .die),
+                        TimedValue(date: now, value: 61, segment: 1, source: .pmuFallback)]
+        let trace = try #require(HistoryTrace(readings, end: now, span: 22, gap: 15))
+        #expect(trace.runs.map(\.count) == [1, 1, 1])
+    }
+
     @Test func historyDirectionsAreDistinctEvenWithTheSameExtrema() {
         let now = Date.now
         let rising = [TimedValue(date: now.addingTimeInterval(-60), value: 40), TimedValue(date: now, value: 80)]

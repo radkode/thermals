@@ -3,8 +3,6 @@ import Testing
 @testable import Thermals
 
 struct HeatAlertTriggerTests {
-    private let start = Date(timeIntervalSinceReferenceDate: 0)
-
     /// Feeds readings every `step` seconds from `from`, returning the offsets at which the trigger fired.
     private func run(
         _ trigger: inout HeatAlertTrigger,
@@ -15,7 +13,7 @@ struct HeatAlertTriggerTests {
         step: TimeInterval = 6
     ) -> [TimeInterval] {
         stride(from: from, through: to, by: step).filter {
-            trigger.observe(celsius: celsius, thermalState: state, at: start.addingTimeInterval($0))
+            trigger.observe(celsius: celsius, thermalState: state, at: $0)
         }
     }
 
@@ -67,9 +65,38 @@ struct HeatAlertTriggerTests {
         var trigger = HeatAlertTrigger()
         #expect(run(&trigger, celsius: nil, from: 0, to: 300).isEmpty)
     }
+
+    @Test func aMissingReadingDoesNotRearmAMeasuredHotEpisode() {
+        var trigger = HeatAlertTrigger()
+        #expect(run(&trigger, celsius: 95, from: 0, to: 624) == [30])
+        #expect(run(&trigger, celsius: nil, from: 630, to: 630).isEmpty)
+        #expect(run(&trigger, celsius: 95, from: 636, to: 696).isEmpty)
+        #expect(run(&trigger, celsius: 70, from: 702, to: 702).isEmpty)
+        #expect(run(&trigger, celsius: 95, from: 708, to: 744) == [738])
+    }
+
+    @Test func recoveryCanRearmPressureOnlyAlertsWithoutATemperatureSensor() {
+        var trigger = HeatAlertTrigger()
+        #expect(run(&trigger, celsius: nil, state: .serious, from: 0, to: 624) == [30])
+        #expect(run(&trigger, celsius: nil, from: 630, to: 630).isEmpty)
+        #expect(run(&trigger, celsius: nil, state: .critical, from: 636, to: 696) == [666])
+    }
+
+    @Test func aShortSleepRestartsSustainUsingObservationTime() {
+        var trigger = HeatAlertTrigger()
+        #expect(run(&trigger, celsius: 95, from: 0, to: 24).isEmpty)
+        let wokeAlert = trigger.observe(celsius: 95, thermalState: .nominal, at: 30, interrupted: true)
+        #expect(!wokeAlert)
+        #expect(run(&trigger, celsius: 95, from: 36, to: 66) == [60])
+    }
 }
 
 struct HeatAlertMessageTests {
+    @Test func fallbackTemperatureIsLabeled() {
+        let body = HeatAlertMessage.body(celsius: 86, unit: .celsius, thermalState: .nominal, culprit: nil, source: .pmuFallback)
+        #expect(body == "PMU temperature 86°.")
+    }
+
     @Test func namesTheTemperatureAndTheBusiestProcess() {
         let body = HeatAlertMessage.body(celsius: 94.4, unit: .celsius, thermalState: .fair, culprit: ProcessLoad(name: "Xcode", percent: 340.2))
         #expect(body == "CPU 94°. Xcode is using the most CPU (340%).")

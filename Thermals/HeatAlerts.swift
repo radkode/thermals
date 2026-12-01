@@ -21,28 +21,35 @@ struct HeatAlertTrigger {
     static let sustain: TimeInterval = 30
     static let cooldown: TimeInterval = 600
 
-    private var hotSince: Date?
-    private var lastObserved: Date?
-    private var lastAlert: Date?
+    private var hotSince: TimeInterval?
+    private var lastObserved: TimeInterval?
+    private var lastAlert: TimeInterval?
     private var armed = true
+    private var sawHotTemperature = false
 
     /// True when this reading should raise an alert.
-    mutating func observe(celsius: Double?, thermalState: ProcessInfo.ThermalState, at now: Date) -> Bool {
+    mutating func observe(celsius: Double?, thermalState: ProcessInfo.ThermalState, at now: TimeInterval,
+                          interrupted: Bool = false) -> Bool {
         defer { lastObserved = now }
         let hot = celsius.map { $0.rounded() >= Self.thresholdCelsius } ?? false
         let throttled = thermalState == .serious || thermalState == .critical
+        let hotBand = celsius.map { HeatLevel(celsius: $0.rounded()).band >= .hot }
+        if interrupted || lastObserved.map({ !(0...Self.sustain).contains(now - $0) }) == true {
+            hotSince = nil
+            if armed { sawHotTemperature = false }
+        }
+        if hotBand == true, hot || throttled || !armed { sawHotTemperature = true }
         guard hot || throttled else {
             hotSince = nil
-            if (HeatLevel.menuBar(celsius: celsius?.rounded(), thermalState: thermalState)?.band ?? .cool) < .hot { armed = true }
+            if hotBand == false || (hotBand == nil && !sawHotTemperature) { armed = true }
+            if armed { sawHotTemperature = false }
             return false
         }
-        // A gap longer than the sustain window (the Mac slept) restarts the count rather than counting the gap as heat.
-        if let lastObserved, now.timeIntervalSince(lastObserved) > Self.sustain { hotSince = nil }
         let since = hotSince ?? now
         hotSince = since
         guard armed,
-              now.timeIntervalSince(since) >= Self.sustain,
-              lastAlert.map({ now.timeIntervalSince($0) >= Self.cooldown }) ?? true
+              now - since >= Self.sustain,
+              lastAlert.map({ now - $0 >= Self.cooldown }) ?? true
         else { return false }
         armed = false
         lastAlert = now
@@ -53,11 +60,13 @@ struct HeatAlertTrigger {
 enum HeatAlertMessage {
     static let title = "Your Mac is running hot"
 
-    static func body(celsius: Double?, unit: TemperatureUnit, thermalState: ProcessInfo.ThermalState, culprit: ProcessLoad?) -> String {
+    static func body(celsius: Double?, unit: TemperatureUnit, thermalState: ProcessInfo.ThermalState, culprit: ProcessLoad?,
+                     source: TemperatureSource? = nil) -> String {
         let throttled = thermalState == .serious || thermalState == .critical
+        let label = source == .pmuFallback ? TemperatureSource.pmuFallback.title : "CPU"
         let heat = switch (celsius, throttled) {
-        case let (celsius?, true): "CPU \(Format.degrees(celsius, unit: unit)), and macOS is slowing your Mac down to cool it off."
-        case let (celsius?, false): "CPU \(Format.degrees(celsius, unit: unit))."
+        case let (celsius?, true): "\(label) \(Format.degrees(celsius, unit: unit)), and macOS is slowing your Mac down to cool it off."
+        case let (celsius?, false): "\(label) \(Format.degrees(celsius, unit: unit))."
         case (nil, _): "macOS is slowing your Mac down to cool it off."
         }
         guard let culprit else { return heat }
@@ -77,14 +86,15 @@ final class HeatAlerts {
 
     init(activitySampler: ActivitySampler = ActivitySampler()) { self.activitySampler = activitySampler }
 
-    func observe(celsius: Double?, thermalState: ProcessInfo.ThermalState) {
-        guard trigger.observe(celsius: celsius, thermalState: thermalState, at: .now),
+    func observe(_ temperature: CPUTemperature?, thermalState: ProcessInfo.ThermalState, at seconds: TimeInterval,
+                 interrupted: Bool) {
+        guard trigger.observe(celsius: temperature?.celsius, thermalState: thermalState, at: seconds, interrupted: interrupted),
               UserDefaults.standard.string(forKey: Self.settingKey) != HeatAlertsSetting.off.rawValue
         else { return }
-        send(celsius: celsius, thermalState: thermalState)
+        send(temperature, thermalState: thermalState)
     }
 
-    func send(celsius: Double?, thermalState: ProcessInfo.ThermalState) {
+    func send(_ temperature: CPUTemperature?, thermalState: ProcessInfo.ThermalState) {
         guard !sending else { return }
         sending = true
         let unit = UserDefaults.standard.string(forKey: "temperatureUnit").flatMap(TemperatureUnit.init(rawValue:)) ?? .system
@@ -98,7 +108,8 @@ final class HeatAlerts {
             else { return }
             let content = UNMutableNotificationContent()
             content.title = HeatAlertMessage.title
-            content.body = HeatAlertMessage.body(celsius: celsius, unit: unit, thermalState: thermalState, culprit: culprit)
+            content.body = HeatAlertMessage.body(celsius: temperature?.celsius, unit: unit, thermalState: thermalState,
+                                                culprit: culprit, source: temperature?.source)
             try? await center.add(UNNotificationRequest(identifier: Self.notificationID, content: content, trigger: nil))
         }
     }
