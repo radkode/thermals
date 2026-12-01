@@ -44,10 +44,14 @@ else
   fi
   [[ -z "$(git status --porcelain)" ]] || { echo "Working tree is not clean" >&2; exit 1; }
   $CI_MODE || [[ "$(git rev-parse --abbrev-ref HEAD)" == "main" ]] || { echo "Release from main" >&2; exit 1; }
-  if git rev-parse "$TAG" >/dev/null 2>&1; then echo "$TAG already exists; bump MARKETING_VERSION" >&2; exit 1; fi
+  SOURCE_REVISION="$(git rev-parse HEAD)"
   [[ "$(gh api "repos/$TAP_REPO" --jq .permissions.push 2>/dev/null)" == "true" ]] \
     || { echo "gh can't write to $TAP_REPO; check the token (TAP_TOKEN in CI)" >&2; exit 1; }
-  if gh release view "$TAG" -R "$TAP_REPO" >/dev/null 2>&1; then echo "$TAP_REPO already has a $TAG release" >&2; exit 1; fi
+  if gh release view "$TAG" -R "$TAP_REPO" >/dev/null 2>&1; then
+    $CI_MODE || { echo "Resume $TAG through the original release workflow" >&2; exit 1; }
+    exec python3 scripts/release-delivery.py finish "$VERSION" "$BUILD" "$TAP_REPO" "$SOURCE_REPO" "$SOURCE_REVISION"
+  fi
+  if git rev-parse "$TAG" >/dev/null 2>&1; then echo "$TAG already exists; inspect the source tag and tap release" >&2; exit 1; fi
   PREV_TAG="$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)"
   PREV_BUILD="$(git show "$PREV_TAG:project.yml" 2>/dev/null | sed -n 's/^ *CURRENT_PROJECT_VERSION: *"\(.*\)"$/\1/p')"
   [[ -z "$PREV_BUILD" ]] || (( BUILD > PREV_BUILD )) \
@@ -95,28 +99,7 @@ fi
 SHA="$(shasum -a 256 "$ZIP" | cut -d' ' -f1)"
 
 CASK="$OUT/thermals.rb"
-cat >"$CASK" <<CASK
-cask "thermals" do
-  version "$VERSION"
-  sha256 "$SHA"
-
-  url "https://github.com/$TAP_REPO/releases/download/v#{version}/Thermals-#{version}.zip"
-  name "Thermals"
-  desc "Menu bar temperature, CPU and memory monitor"
-  homepage "https://github.com/$TAP_REPO"
-
-  depends_on arch: :arm64
-  depends_on macos: :sonoma
-
-  auto_updates true
-
-  app "Thermals.app"
-
-  uninstall quit: "com.radkode.thermals"
-
-  zap trash: "~/Library/Preferences/com.radkode.thermals.plist"
-end
-CASK
+python3 scripts/release-delivery.py cask "$VERSION" "$TAP_REPO" "$SHA" >"$CASK"
 ruby -c "$CASK" >/dev/null
 echo "==> Built $ZIP ($SHA)"
 
@@ -138,6 +121,7 @@ cat >"$APPCAST" <<APPCAST
     <title>Thermals</title>
     <item>
       <title>Thermals $VERSION</title>
+      <!-- Thermals source revision: $SOURCE_REVISION -->
       <pubDate>$(LC_ALL=C date -u '+%a, %d %b %Y %H:%M:%S +0000')</pubDate>
       <sparkle:version>$BUILD</sparkle:version>
       <sparkle:shortVersionString>$VERSION</sparkle:shortVersionString>
@@ -165,12 +149,5 @@ rm -rf "$KEYS"
 
 echo "==> Publishing $TAG to $TAP_REPO"
 gh release create "$TAG" "$ZIP" "$APPCAST" -R "$TAP_REPO" --title "Thermals $VERSION" --notes "Signed and notarized Thermals $VERSION for Apple Silicon, macOS 14 or later."
-EXISTING_SHA="$(gh api "repos/$TAP_REPO/contents/Casks/thermals.rb" --jq .sha 2>/dev/null || true)"
-gh api --method PUT "repos/$TAP_REPO/contents/Casks/thermals.rb" \
-  -f message="thermals $VERSION" -f content="$(base64 <"$CASK")" ${EXISTING_SHA:+-f sha="$EXISTING_SHA"} >/dev/null
-git tag "$TAG" && git push origin "$TAG"
-NOTES="Install with \`brew install --cask radkode/thermals/thermals\`, or download the zip below. Signed and notarized for Apple Silicon, macOS 14 or later. Installed copies update from inside the app."
-source_gh() { if [[ -n "${SOURCE_GH_TOKEN:-}" ]]; then GH_TOKEN="$SOURCE_GH_TOKEN" gh "$@"; else gh "$@"; fi; }
-source_gh release create "$TAG" "$ZIP" -R "$SOURCE_REPO" --verify-tag \
-  --title "Thermals $VERSION" --notes "$NOTES" --generate-notes ${PREV_TAG:+--notes-start-tag "$PREV_TAG"}
+python3 scripts/release-delivery.py finish "$VERSION" "$BUILD" "$TAP_REPO" "$SOURCE_REPO" "$SOURCE_REVISION"
 echo "==> Released. Install: brew install --cask ${TAP_REPO%%/*}/${TAP_REPO#*/homebrew-}/thermals"

@@ -13,7 +13,13 @@ Thermals ships as a Homebrew cask from the public tap [`radkode/homebrew-thermal
 
 On an already tagged version, `gh workflow run release.yml -R radkode/thermals --ref main` runs a secret-free build and test preflight on the release runner. On an untagged version, the same command requests a release approval, so check the current version and tag first.
 
-If the run fails after tagging, only the source release is missing; create it with the same `gh release create --verify-tag` command from `scripts/release.sh`, attaching the zip downloaded from the tap release.
+### Resume a partially published release
+
+If the tap already published the zip and appcast but the release job failed, open the original Actions run and choose **Re-run failed jobs**. Approve its `release` environment again if prompted. GitHub runs the original source revision and keeps the successful version check. Re-running all jobs can skip delivery if the source tag already exists. [GitHub rerun behavior](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs)
+
+The job verifies the latest published tap release's signed appcast and archive using the public key in `project.yml`. The signed feed must identify the original source revision, version, build, enclosure URL and archive length. It updates the cask against the observed blob SHA, pushes the original revision as the source tag if absent, and completes a matching source release draft. On retry it skips matching writes and refuses conflicting tags and assets. The helper does not replace tap assets.
+
+Automatic recovery applies to appcasts with signed source provenance. If it refuses an older appcast, a superseded release, an incomplete tap draft or an empty source draft asset, inspect the original run and the exact GitHub release before changing anything. Resolve draft-only upload errors in that draft. Keep any published release assets intact. The retry stays in the normal release job, which still stages signing credentials before it inspects the tap. The native and release-preflight workflows test recovery with signed disposable fixtures and stubbed repository writes.
 
 Don't:
 - hand-edit the tap's `Casks/thermals.rb`;
