@@ -250,6 +250,11 @@ extension UpdraftTests {
         #expect(bar(100, of: 36) == 1)
     }
 
+    @Test func memoryPartLabelsDistinguishMissingFromMeasuredZero() {
+        #expect(Updraft.memoryPartLabel("App", bytes: nil, total: nil) == "App, unavailable")
+        #expect(Updraft.memoryPartLabel("App", bytes: 0, total: 16_000_000_000) == "App, 0.0 gigabytes, 0 percent of memory")
+    }
+
     @Test func appRowsNeverShowOldFootprints() {
         let now = PreviewMonitors.referenceDate
         let twelve = (1...12).map { AppMemory(name: "App \($0)", bytes: UInt64(100 - $0)) }

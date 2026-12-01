@@ -23,7 +23,7 @@ struct MonitorSamplingTests {
         for request in requests { await request.value }
         #expect(await source.calls == 1)
         #expect(monitor.cpuTemperature == 42)
-        #expect(monitor.history == [TimedValue(date: date, value: 42)])
+        #expect(monitor.history == [TimedValue(date: date, value: 42, source: .die)])
         #expect(monitor.temperatureState == .available(date))
         #expect(monitor.fanState == .available(date))
     }
@@ -77,6 +77,76 @@ struct MonitorSamplingTests {
         let data = try #require(defaults.data(forKey: ThermalSessions.storageKey))
         let saved = try JSONDecoder().decode(ThermalSessions.self, from: data)
         #expect(saved == monitor.sessions)
+    }
+
+    @Test func sleepRejectsTheInFlightCollectionAndWakeRefreshes() async {
+        let date = Date(timeIntervalSince1970: 1_700_000_000)
+        let old = SensorSample(date: date, sensors: [SensorReading(id: 1, name: "PMU tdie1", celsius: 90)], elapsed: 42)
+        let source = ControlledSensors(sample: old)
+        let monitor = Monitor(sensors: [], cpuLoad: nil, thermalState: .nominal, history: [], collect: { await source.read() })
+        let inFlight = Task { await monitor.refresh() }
+        await source.waitUntilStarted()
+        monitor.prepareForSleep()
+        await source.release()
+        await inFlight.value
+        #expect(monitor.cpuTemperature == nil)
+        await monitor.refresh()
+        #expect(await source.calls == 1)
+        let wake = date.addingTimeInterval(6)
+        await source.set(SensorSample(date: wake, sensors: [SensorReading(id: 2, name: "PMU tdev1", celsius: 45)], elapsed: 48))
+        await monitor.resumeAfterSleep()
+        #expect(await source.calls == 2)
+        #expect(monitor.history == [TimedValue(date: wake, value: 45, segment: 1, source: .pmuFallback)])
+    }
+
+    @Test func wallClockJumpsResetChartsWithoutLosingSourceState() async {
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let sensor = SensorReading(id: 1, name: "PMU tdie1", celsius: 42)
+        let source = ControlledSensors(sample: SensorSample(date: start, sensors: [sensor], elapsed: 0))
+        await source.release()
+        let monitor = Monitor(sensors: [], cpuLoad: nil, thermalState: .nominal, history: [], collect: { await source.read() })
+        await monitor.refresh()
+        let back = start.addingTimeInterval(-600)
+        let fans = [FanReading(id: 0, rpm: nil, minimum: nil, maximum: nil)]
+        await source.set(SensorSample(date: back, sensors: [sensor], fans: fans, elapsed: 6))
+        await monitor.refresh()
+        #expect(monitor.history.map(\.date) == [back])
+        #expect(monitor.temperatureState == .available(back))
+        #expect(monitor.sensorBatchState == .available(back))
+        #expect(monitor.fanState == .failed)
+        let forward = start.addingTimeInterval(600)
+        await source.set(SensorSample(date: forward, sensors: [sensor], fans: [], elapsed: 12))
+        await monitor.refresh()
+        #expect(monitor.history.map(\.date) == [forward])
+        #expect(monitor.fanState == .available(forward))
+    }
+
+    @Test func stalledBatchAgesOutUntilRetryPublishesFreshCompanions() async {
+        let date = Date(timeIntervalSince1970: 1_700_000_000)
+        let fan = FanReading(id: 0, rpm: 0, minimum: 0, maximum: 4000)
+        let source = ControlledSensors(sample: SensorSample(date: date, thermalState: .serious, fans: [fan],
+                                                           systemPower: 20, gpuPower: 0, ticks: [.zero], elapsed: 0))
+        await source.release()
+        let monitor = Monitor(sensors: [], cpuLoad: nil, thermalState: .nominal, history: [], collect: { await source.read() })
+        await monitor.refresh()
+        #expect(monitor.sensorBatchState.isCurrent(at: date, interval: 6))
+        #expect(monitor.gpuPower == 0)
+        #expect(monitor.fanState.isCurrent(at: date, interval: 6))
+
+        await source.block()
+        let request = Task { await monitor.refresh() }
+        await source.waitUntilStarted(2)
+        let now = date.addingTimeInterval(20)
+        #expect(!monitor.sensorBatchState.isCurrent(at: now, interval: 6))
+        #expect(!monitor.fanState.isCurrent(at: now, interval: 6))
+        let ticks = CPUTicks(user: 20, system: 0, idle: 80, nice: 0)
+        await source.set(SensorSample(date: now, thermalState: .nominal, fans: [fan], systemPower: 28, ticks: [ticks], elapsed: 20))
+        await source.release()
+        await request.value
+        #expect(monitor.sensorBatchState.isCurrent(at: now, interval: 6))
+        #expect(monitor.cpuState.isCurrent(at: now, interval: 6))
+        #expect(monitor.fanState.isCurrent(at: now, interval: 6))
+        #expect(monitor.thermalState == .nominal && monitor.systemPower == 28 && monitor.gpuPower == nil)
     }
 
     @Test func cpuCounterRegressionDropsTheAggregateAndResetsTheBaseline() {
@@ -191,9 +261,10 @@ private actor ControlledSensors {
         if blocked { await withCheckedContinuation { pending = $0 } }
         return sample
     }
-    func waitUntilStarted() async {
-        if calls == 0 { await withCheckedContinuation { started = $0 } }
+    func waitUntilStarted(_ count: Int = 1) async {
+        if calls < count { await withCheckedContinuation { started = $0 } }
     }
+    func block() { blocked = true }
     func release() { blocked = false; pending?.resume(); pending = nil }
     func set(_ sample: SensorSample) { self.sample = sample }
 }

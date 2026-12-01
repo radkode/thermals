@@ -11,6 +11,15 @@ struct SensorSample: Sendable {
     var gpuPower: Double?
     var ticks: [CPUTicks]?
     var cores: [CoreInfo] = []
+    var elapsed: TimeInterval?
+
+    var observationSeconds: TimeInterval { elapsed ?? date.timeIntervalSinceReferenceDate }
+
+    private static let origin = ContinuousClock.now
+    static var elapsedNow: TimeInterval {
+        let duration = origin.duration(to: .now).components
+        return Double(duration.seconds) + Double(duration.attoseconds) / 1e18
+    }
 }
 
 actor SensorCollector {
@@ -22,6 +31,7 @@ actor SensorCollector {
 
     func sample() -> SensorSample {
         let date = Date.now
+        let elapsed = SensorSample.elapsedNow
         let sensors = TemperatureSensors.byName(TemperatureSensors.usable(temperatures?.read() ?? []))
         let thermalState = ProcessInfo.processInfo.thermalState
         let memory = MemoryStats.read()
@@ -31,6 +41,6 @@ actor SensorCollector {
         let gpuPower = gpu?.sample().flatMap { gpuMeter.watts($0) }
         return SensorSample(date: date, sensors: sensors, thermalState: thermalState, memory: memory,
                             fans: fans, systemPower: systemPower, powerSource: powerSource,
-                            gpuPower: gpuPower, ticks: CPULoad.sample(), cores: cores)
+                            gpuPower: gpuPower, ticks: CPULoad.sample(), cores: cores, elapsed: elapsed)
     }
 }

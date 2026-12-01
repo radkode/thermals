@@ -6,6 +6,7 @@ struct HistoryTrace: Equatable {
     let runs: [[CGPoint]]
     let readings: ClosedRange<Double>
     let window: ClosedRange<Double>
+    let direction: String
 
     /// `span` is the least range the window covers, so sensor jitter stays small. Nil until there are two readings.
     init?(_ values: [TimedValue], end: Date, span: Double, gap: TimeInterval) {
@@ -14,20 +15,22 @@ struct HistoryTrace: Equatable {
         let bottom: Double = min(low - span * 0.27, high - span)
         let top: Double = high + span * 0.18
         var runs: [[CGPoint]] = []
-        var previous: Date?
+        var previous: TimedValue?
         for reading in recent {
             let x: Double = 1 - end.timeIntervalSince(reading.date) / Monitor.historyWindow
             let y: Double = (reading.value - bottom) / (top - bottom)
-            if let previous, reading.date.timeIntervalSince(previous) <= gap {
+            if let previous, reading.segment == previous.segment, reading.source == previous.source,
+               reading.date.timeIntervalSince(previous.date) <= gap {
                 runs[runs.count - 1].append(CGPoint(x: x, y: y))
             } else {
                 runs.append([CGPoint(x: x, y: y)])
             }
-            previous = reading.date
+            previous = reading
         }
         self.runs = runs
         readings = low...high
         window = bottom...top
+        direction = recent.allSatisfy { $0.source == recent[0].source } ? Self.direction(recent) : "Temperature source changed"
     }
 
     /// Which way the readings went, as VoiceOver says it.
@@ -125,8 +128,8 @@ struct UpdraftHistory: View {
         .frame(height: Self.height)
         .calm(.history)
         .accessibilityElement()
-        .accessibilityLabel("\(name) over the last three minutes. \(HistoryTrace.direction(recent)). Observed minimum and maximum \(range(trace.readings)). Newest readings on the right; gaps mean no recent measurement.")
-        .help("The last three minutes, newest at the right. Gaps mean no recent measurement. Color shows magnitude; OS pressure is reported separately.")
+        .accessibilityLabel("\(name) over the last three minutes. \(trace.direction). Observed minimum and maximum \(range(trace.readings)). Newest readings on the right. Gaps mark interrupted readings or a source change.")
+        .help("The last three minutes, newest at the right. Gaps mark interrupted readings or a source change. Color shows magnitude. OS pressure is reported separately.")
     }
 
     private var recent: [TimedValue] { values.filter { (0...Monitor.historyWindow).contains(now.timeIntervalSince($0.date)) } }

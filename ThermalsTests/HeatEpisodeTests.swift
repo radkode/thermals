@@ -36,6 +36,21 @@ struct HeatEpisodeTests {
         #expect(recorder.recent.first?.interrupted == false)
     }
 
+    @Test func shortSleepInterruptsAnEpisodeWithoutCountingAClockChange() throws {
+        var recorder = HeatEpisodeRecorder()
+        read(&recorder, 0, 91, .serious)
+        let adjusted = start.addingTimeInterval(-600)
+        recorder.observe(at: adjusted, celsius: 92, pressure: .serious, systemWatts: nil, gpuWatts: nil,
+                         activity: nil, source: .pmuFallback, elapsed: 6)
+        recorder.observe(at: adjusted.addingTimeInterval(6), celsius: 90, pressure: .serious, systemWatts: nil, gpuWatts: nil,
+                         activity: nil, source: .die, elapsed: 6, interrupted: true)
+        let previous = try #require(recorder.recent.first)
+        #expect(previous.duration == 6 && previous.pressureSeconds == 6)
+        #expect(previous.endedAt == adjusted && previous.interrupted)
+        #expect(previous.peakSource == .pmuFallback)
+        #expect(recorder.current?.duration == 0 && recorder.current?.pressureSeconds == 0)
+    }
+
     @Test func sleepMissingTemperatureAndRestartDoNotInventCoverage() throws {
         var recorder = HeatEpisodeRecorder()
         read(&recorder, 0, 90, .serious)

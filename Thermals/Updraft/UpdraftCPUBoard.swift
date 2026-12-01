@@ -12,7 +12,8 @@ struct UpdraftCPUBoard: View {
     private var stale: Bool { monitor.cpuState.isStale(at: now, interval: interval) }
     /// Nil unless the last read gave one, so a missing reading never shows an old value.
     private var load: Double? { monitor.cpuState.sampledAt == nil ? nil : monitor.cpuLoad }
-    private var celsius: Double? { monitor.temperatureState.sampledAt == nil ? nil : monitor.cpuTemperature }
+    private var celsius: Double? { monitor.temperatureState.isCurrent(at: now, interval: interval) ? monitor.cpuTemperature : nil }
+    private var batchCurrent: Bool { monitor.sensorBatchState.isCurrent(at: now, interval: interval) }
     private var caption: String { Updraft.loadCaption(monitor.cpuState, at: now, interval: interval) }
 
     var body: some View {
@@ -26,7 +27,7 @@ struct UpdraftCPUBoard: View {
                 }
                 .help("Whole-system load: 100% means all cores are fully occupied. Load is utilization, not heat.")
             readings.padding(.top, 6).padding(.bottom, 10)
-            if !monitor.coreLoads.isEmpty { UpdraftCores(cores: monitor.coreLoads) }
+            if !monitor.coreLoads.isEmpty { UpdraftCores(cores: monitor.coreLoads, stale: stale) }
             UpdraftHistory(
                 values: monitor.loadHistory,
                 state: monitor.cpuState,
@@ -48,14 +49,15 @@ struct UpdraftCPUBoard: View {
         HStack(alignment: .top, spacing: 0) {
             VStack(alignment: .leading, spacing: 4) {
                 title(caption).accessibilityHidden(true)
-                UpdraftStat(name: "CPU die", value: celsius.map { Format.degrees($0, unit: unit) },
+                UpdraftStat(name: monitor.selectedTemperature?.source.title ?? "CPU die", value: celsius.map { Format.degrees($0, unit: unit) },
                             ink: celsius.map { Updraft.Ink(rgb: Updraft.heat.rgb(at: HeatLevel(celsius: $0.rounded()).position)) } ?? .primary)
             }
             .calm(.leading)
             Spacer(minLength: 0)
             VStack(alignment: .trailing, spacing: 4) {
                 title(monitor.coreLoads.isEmpty ? "-- cores" : "\(monitor.coreLoads.count) cores")
-                UpdraftStat(name: "Pressure", value: monitor.thermalState.boardTitle.capitalized, ink: monitor.thermalState.updraftInk)
+                UpdraftStat(name: "Pressure", value: batchCurrent ? monitor.thermalState.boardTitle.capitalized : nil,
+                            ink: batchCurrent ? monitor.thermalState.updraftInk : .primary)
                     .help("Thermal pressure is macOS's assessment, not a temperature limit.")
             }
             .calm(.trailing)
@@ -80,7 +82,7 @@ struct UpdraftCPUBoard: View {
 
     private var running: some View {
         let running = Updraft.RunningProcesses(monitor.processes, state: monitor.processState, activity: monitor.heatActivity, at: now)
-        let hidden = Updraft.unmeasured(monitor.hiddenLoad, state: monitor.processState, at: now)
+        let hidden = stale || load == nil ? nil : Updraft.unmeasured(monitor.hiddenLoad, state: monitor.processState, at: now)
         return VStack(alignment: .leading, spacing: 0) {
             UpdraftHeading(title: "Running now")
             // Room for every row, so the popover keeps its height while the first sample is taken.
@@ -115,12 +117,13 @@ struct UpdraftCPUBoard: View {
 /// Every core in a row, each the foot of its own bolt. The bolts rise through the space above.
 private struct UpdraftCores: View {
     let cores: [CoreLoad]
+    let stale: Bool
 
     var body: some View {
         let groups = Updraft.coreGroups(cores)
         let labels = Updraft.CoreLabels(count: cores.count)
         VStack(alignment: .leading, spacing: 0) {
-            UpdraftHeading(title: "Cores", zone: nil)
+            UpdraftHeading(title: stale ? "Cores · stale" : "Cores", zone: nil)
             Color.clear.frame(height: Updraft.Field.fan)
             HStack(alignment: .top, spacing: 0) {
                 ForEach(Array(groups.enumerated()), id: \.offset) { index, group in
@@ -213,7 +216,7 @@ extension Updraft {
         case .loading: return "Measuring CPU load"
         case .unavailable, .failed: return "CPU load unavailable"
         case let .available(date):
-            return state.isStale(at: now, interval: interval) ? "CPU load, read \(Int(now.timeIntervalSince(date))) s ago" : "CPU load"
+            return state.isStale(at: now, interval: interval) ? heldCaption("CPU load", readAt: date, now: now) : "CPU load"
         }
     }
 }

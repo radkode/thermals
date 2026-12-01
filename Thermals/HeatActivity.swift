@@ -3,8 +3,16 @@ import Foundation
 struct HeatActivity: Equatable {
     let process: ProcessLoad?
     let date: Date
+    var elapsed: TimeInterval?
 
-    func isFresh(at now: Date) -> Bool { Self.isFresh(date, at: now) }
+    func age(at now: Date, elapsed nowElapsed: TimeInterval?) -> TimeInterval {
+        if let elapsed, let nowElapsed { return nowElapsed - elapsed }
+        return now.timeIntervalSince(date)
+    }
+
+    func isFresh(at now: Date, elapsed: TimeInterval? = nil) -> Bool {
+        (0...45).contains(age(at: now, elapsed: elapsed))
+    }
 
     static func isFresh(_ date: Date, at now: Date) -> Bool { (0...45).contains(now.timeIntervalSince(date)) }
 
@@ -22,10 +30,10 @@ final class ActivitySampler {
     init(read: @escaping @Sendable () async -> ProcessLoad? = { await ProcessSampler.busiest() }) { self.read = read }
 
     func sample() async -> HeatActivity {
-        if let latest, (0...5).contains(Date.now.timeIntervalSince(latest.date)) { return latest }
+        if let latest, (0...5).contains(latest.age(at: .now, elapsed: SensorSample.elapsedNow)) { return latest }
         if let pending { return await pending.value }
         let read = read
-        let task = Task { HeatActivity(process: await read(), date: .now) }
+        let task = Task { HeatActivity(process: await read(), date: .now, elapsed: SensorSample.elapsedNow) }
         pending = task
         let result = await task.value
         latest = result
@@ -33,5 +41,10 @@ final class ActivitySampler {
         return result
     }
 
-    func record(_ process: ProcessLoad?, at date: Date) { latest = HeatActivity(process: process, date: date) }
+    @discardableResult
+    func record(_ process: ProcessLoad?, at date: Date, elapsed: TimeInterval? = nil) -> HeatActivity {
+        let activity = HeatActivity(process: process, date: date, elapsed: elapsed)
+        latest = activity
+        return activity
+    }
 }

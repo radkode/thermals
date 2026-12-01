@@ -6,12 +6,73 @@ import Testing
 
 @MainActor @Suite(.serialized)
 struct GlobalShortcutTests {
+    @Test func layoutsResolveTheLettersInsteadOfThePhysicalANSIKeys() throws {
+        func layout(_ id: String) throws -> TISInputSource {
+            let filter = [kTISPropertyInputSourceID as String: id] as CFDictionary
+            let sources = TISCreateInputSourceList(filter, true).takeRetainedValue() as? [TISInputSource]
+            return try #require(sources?.first)
+        }
+        let us = try layout("com.apple.keylayout.US")
+        let dvorak = try layout("com.apple.keylayout.Dvorak")
+        #expect(ShortcutLayout.code(for: .t, in: us) == UInt32(kVK_ANSI_T))
+        #expect(ShortcutLayout.code(for: .h, in: us) == UInt32(kVK_ANSI_H))
+        #expect(ShortcutLayout.code(for: .t, in: dvorak) == UInt32(kVK_ANSI_K))
+        #expect(ShortcutLayout.code(for: .h, in: dvorak) == UInt32(kVK_ANSI_J))
+    }
+
+    @Test func layoutChangesReplaceTheNativeRegistration() throws {
+        let suite = "Thermals.ShortcutTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set("off", forKey: GlobalShortcut.storageKey)
+        var code: UInt32? = UInt32(kVK_ANSI_H)
+        let notifications = NotificationCenter()
+        let shortcut = GlobalShortcut(defaults: defaults, resolveCode: { _ in code }, notifications: notifications, action: {})
+        defer { shortcut.stop() }
+        shortcut.set(.h)
+        #expect(shortcut.error == nil)
+        code = UInt32(kVK_ANSI_J)
+        notifications.post(name: ShortcutLayout.inputSourceChanged, object: nil)
+        #expect(shortcut.error == nil)
+        #expect(shortcut.selected == .h)
+        #expect(defaults.string(forKey: GlobalShortcut.storageKey) == "h")
+        func canRegister(_ keyCode: UInt32) -> Bool {
+            var registration: EventHotKeyRef?
+            let result = RegisterEventHotKey(keyCode, UInt32(controlKey | optionKey), EventHotKeyID(signature: 0x54455354, id: 2),
+                                             GetApplicationEventTarget(), 0, &registration)
+            if let registration { UnregisterEventHotKey(registration) }
+            return result == noErr
+        }
+        #expect(canRegister(UInt32(kVK_ANSI_H)))
+        #expect(!canRegister(UInt32(kVK_ANSI_J)))
+        code = nil
+        notifications.post(name: ShortcutLayout.inputSourceChanged, object: nil)
+        #expect(shortcut.error?.contains("has no H key") == true)
+        #expect(canRegister(UInt32(kVK_ANSI_J)))
+    }
+
+    @Test func attachedHiddenAnchorCannotActivateThermals() {
+        let controller = StatusItemController(monitor: PreviewMonitors.cool(), updater: Updater(previewing: "0.6.0"), registersShortcut: false)
+        defer { controller.stop() }
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 100, height: 100), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let anchor = NSView(frame: NSRect(x: 0, y: 0, width: 20, height: 20))
+        window.contentView?.addSubview(anchor)
+        anchor.isHidden = true
+        #expect(anchor.window === window)
+        var activated = false
+        controller.showPopover(relativeTo: anchor, activate: { activated = true })
+        #expect(!controller.popover.isShown)
+        #expect(!activated)
+    }
+
     @Test func registrationPersistsAndConflictsAreVisible() throws {
         let suite = "Thermals.ShortcutTests.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         defaults.set("off", forKey: GlobalShortcut.storageKey)
-        let shortcut = GlobalShortcut(defaults: defaults, action: {})
+        let shortcut = GlobalShortcut(defaults: defaults, resolveCode: { $0.ansiCode.map(UInt32.init) }, action: {})
         defer { shortcut.stop() }
         shortcut.set(.h)
         #expect(shortcut.error == nil)
@@ -48,7 +109,7 @@ struct GlobalShortcutTests {
         try await Task.sleep(for: .milliseconds(150))
         #expect(!monitor.samplesProcesses && !monitor.samplesAppMemory)
         var invocations = 0
-        let shortcut = GlobalShortcut(defaults: defaults) {
+        let shortcut = GlobalShortcut(defaults: defaults, resolveCode: { $0.ansiCode.map(UInt32.init) }) {
             invocations += 1
             controller.toggle()
         }

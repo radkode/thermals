@@ -42,10 +42,17 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
 
     @objc func toggle() {
         if popover.isShown { close(); return }
-        guard let button = item.button, button.window != nil else { return }
-        previousApplication = NSWorkspace.shared.frontmostApplication
-        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-        NSApp.activate()
+        guard let button = item.button else { return }
+        showPopover(relativeTo: button)
+    }
+
+    func showPopover(relativeTo anchor: NSView, activate: () -> Void = { NSApp.activate() }) {
+        guard anchor.window != nil else { return }
+        let frontmost = NSWorkspace.shared.frontmostApplication
+        popover.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: .minY)
+        guard popover.isShown else { return }
+        previousApplication = frontmost
+        activate()
         popover.contentViewController?.view.window?.makeKey()
     }
 
@@ -79,10 +86,13 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         let unit = TemperatureUnit(rawValue: defaults.string(forKey: "temperatureUnit") ?? "") ?? .system
         let temperatureStale = monitor.temperatureState.isStale(at: now, interval: monitor.rate.seconds)
         let loadStale = monitor.cpuState.isStale(at: now, interval: monitor.rate.seconds)
+        let batchCurrent = monitor.sensorBatchState.isCurrent(at: now, interval: monitor.rate.seconds)
         let label = MenuBarReading(item: mode, unit: unit, temperature: temperatureStale ? nil : monitor.cpuTemperature,
-                                   load: loadStale ? nil : monitor.cpuLoad, thermalState: monitor.thermalState,
+                                   load: loadStale ? nil : monitor.cpuLoad, thermalState: batchCurrent ? monitor.thermalState : nil,
                                    trend: temperatureStale ? nil : TemperatureTrend(monitor.history, now: now),
-                                   stale: (mode != .load && temperatureStale) || (mode != .temperature && loadStale))
+                                   stale: (mode != .load && temperatureStale) || (mode != .temperature && loadStale)
+                                       || monitor.sensorBatchState.isStale(at: now, interval: monitor.rate.seconds),
+                                   temperatureSource: monitor.selectedTemperature?.source)
         let scheme: ColorScheme = button.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .dark : .light
         let scale = button.window?.backingScaleFactor ?? 2
         let key = MenuBarImageKey(reading: label, scheme: scheme, scale: scale, textScale: NSScreen.main?.backingScaleFactor ?? 2)
@@ -122,9 +132,24 @@ struct MenuBarImageKey: Equatable {
 @MainActor
 final class ThermalsDelegate: NSObject, NSApplicationDelegate {
     private var status: StatusItemController?
+    private var sleepObservers: [NSObjectProtocol] = []
     func applicationDidFinishLaunching(_ notification: Notification) {
         guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
-        status = StatusItemController(monitor: Monitor(), updater: Updater())
+        let monitor = Monitor()
+        status = StatusItemController(monitor: monitor, updater: Updater())
+        let workspace = NSWorkspace.shared.notificationCenter
+        sleepObservers = [
+            workspace.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak monitor] _ in
+                MainActor.assumeIsolated { monitor?.prepareForSleep() }
+            },
+            workspace.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak monitor] _ in
+                Task { @MainActor in await monitor?.resumeAfterSleep() }
+            },
+        ]
     }
-    func applicationWillTerminate(_ notification: Notification) { status?.stop() }
+    func applicationWillTerminate(_ notification: Notification) {
+        for observer in sleepObservers { NSWorkspace.shared.notificationCenter.removeObserver(observer) }
+        sleepObservers.removeAll()
+        status?.stop()
+    }
 }
