@@ -2,17 +2,16 @@
 <html lang="en">
 <head>
 <!--
- THESIS: thermals.dev is the station itself: the app's three boards stand on platforms you walk along, so the page sells the board by running it; refuses the feature-grid landing page of icon cards and screenshots.
+ THESIS: the split-flap menu bar and wordmark frame the current Updraft popover. The original sample platforms remain available below the current boards.
  OWN-WORLD: Steel frame ground, flap-black housings, matte split-flap cells with hinge and axle pins, Barlow Condensed caps, lamps and lenses lit only by the one heat gradient (steel blue, letter white, amber, red).
- STORY: THERMALS flips into place, one line says it shows how hot the Mac runs from the menu bar, the install command sits beside it; the platforms prove it with live sample boards heating up; the ticket machine closes with install steps and honest requirements.
- FIRST VIEWPORT: a menu bar strip with a live heat-colored reading, hero flaps spelling THERMALS, the one-line offer, brew command with copy and a DOWNLOAD flap button, then the HEAT / CPU / RAM flap tabs heading the platforms.
+ STORY: the hero and install actions lead into three native board captures, then the original interactive demo and install steps.
  FORM: Platforms, the app's boards as station platforms, candidate 7 of 7; seed key cfc485fe.
  FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, and DESIGN.md
 -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Thermals</title>
-<meta name="description" content="Thermals is a split-flap board for your Mac's heat: the CPU die temperature in the menu bar, and one click for every sensor, core, fan and the apps behind it. Free and open source under the MIT license.">
+<meta name="description" content="See your Mac's CPU temperature in the menu bar. Open Thermals for temperature, power, CPU activity and memory. Free and open source.">
 <meta property="og:title" content="Thermals">
 <meta property="og:description" content="How hot your Mac is running, in the menu bar.">
 <meta property="og:image" content="https://thermals.dev/icon.png">
@@ -74,6 +73,42 @@ a { color: inherit; }
 .menu-trend[hidden] { display: none; }
 
 .label { font-size: 11px; letter-spacing: 1.6px; color: var(--steel-light); text-transform: uppercase; font-weight: 500; }
+
+.app-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 400px);
+  align-items: center;
+  gap: clamp(24px, 6vw, 88px);
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 32px var(--gutter) 64px;
+}
+.app-preview h2 { margin: 0; font-size: clamp(32px, 5vw, 56px); line-height: 1; text-wrap: balance; }
+.app-preview p { color: var(--steel-light); font-size: 18px; line-height: 1.45; max-width: 37ch; }
+.app-preview figure { margin: 0; }
+.app-preview img { display: block; width: 100%; height: auto; border-radius: 14px; background: #0c0c10; box-shadow: 0 16px 36px #0b0b0d80; }
+.preview-boards { display: flex; gap: 4px; width: fit-content; padding: 4px; margin-top: 22px; border-radius: 9px; background: var(--flap-black); }
+.preview-boards[hidden] { display: none; }
+.preview-boards button {
+  min-width: 64px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 5px;
+  background: transparent; color: var(--steel-light); cursor: pointer;
+  font: 600 16px "Barlow Condensed", sans-serif; letter-spacing: 0.06em;
+}
+.preview-boards button[aria-pressed="true"], .preview-boards button:hover { background: var(--flap-top); color: var(--letter-white); }
+.preview-boards button:focus-visible, .sample-demo > summary:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
+.app-preview .preview-reading { min-height: 3em; margin-bottom: 0; }
+.sample-demo { padding-bottom: 24px; }
+.sample-demo > summary {
+  width: fit-content; margin: 0 auto; padding: 10px var(--gutter); min-height: 44px;
+  color: var(--letter-white); cursor: pointer; font-size: 18px; text-underline-offset: 4px;
+}
+.sample-demo > summary:hover { text-decoration: underline; }
+@media (max-width: 660px) {
+  .app-preview { grid-template-columns: minmax(0, 1fr); justify-items: center; max-width: 432px; padding-top: 16px; padding-bottom: 40px; }
+  .app-preview h2, .app-preview p { text-align: center; }
+  .preview-boards { margin-inline: auto; }
+  .app-preview .preview-reading { min-height: 0; }
+}
 
 /* Flap strips */
 .strip { display: inline-flex; gap: var(--gap); padding: var(--gap); background: var(--flap-black); border-radius: var(--housing); }
@@ -248,7 +283,7 @@ footer a:hover { color: var(--amber); }
     <h1 id="title" class="visually-hidden">Thermals</h1>
     <div class="hero-title" id="hero-flaps" aria-hidden="true"></div>
     <p class="offer">How hot your Mac is running, right in the menu bar.</p>
-    <p class="sub">The CPU die temperature sits next to the clock. One click opens a split-flap board with every sensor, your cores, fans and memory, and the apps behind the heat.</p>
+    <p class="sub">The CPU die temperature sits next to the clock. One click opens a popover with temperatures, power, CPU activity and memory.</p>
     <div class="actions">
       <div class="command">
         <code id="brew">brew install --cask radkode/thermals/thermals</code>
@@ -259,6 +294,24 @@ footer a:hover { color: var(--amber); }
     <p class="label requirements">Apple Silicon &middot; macOS 14 or later &middot; notarized by Apple &middot; <a href="https://github.com/radkode/thermals">open source, MIT</a></p>
   </section>
 
+  <section class="app-preview" aria-labelledby="app-preview-title">
+    <div>
+      <h2 id="app-preview-title">Inside the popover</h2>
+      <p>Explore the three boards in Thermals 0.6.1. These captures use sample readings.</p>
+      <div class="preview-boards" role="group" aria-label="Current app boards" hidden>
+        <button type="button" data-preview="heat" aria-pressed="true">HEAT</button>
+        <button type="button" data-preview="cpu" aria-pressed="false">CPU</button>
+        <button type="button" data-preview="ram" aria-pressed="false">Memory</button>
+      </div>
+      <p class="preview-reading" id="preview-reading" aria-live="polite">See temperature and recent history, with system and GPU power, fan speed, and thermal pressure alongside.</p>
+    </div>
+    <figure>
+      <img id="preview-image" src="boards/heat.webp" width="800" height="1316" decoding="async" alt="Thermals HEAT board with an amber and red plume behind the temperature.">
+    </figure>
+  </section>
+
+  <details class="sample-demo">
+  <summary>Run the original split-flap demo</summary>
   <section class="platforms" aria-labelledby="platforms-title">
     <div class="platform-head">
       <h2 id="platforms-title" class="label" style="margin:0">Departures from the menu bar &middot; sample readings</h2>
@@ -271,7 +324,7 @@ footer a:hover { color: var(--amber); }
       </div>
       </div>
     </div>
-    <p class="preview-note" id="preview-note"><strong>Included in Thermals 0.5.0.</strong> Explore heat context, episode history and session receipts below using sample readings, not data from your Mac.</p>
+    <p class="preview-note" id="preview-note">This interactive demo shows the earlier Thermals 0.5.0 popover. Use sample readings to explore heat context, episode history and session receipts.</p>
     <div class="track" id="track">
       <article class="platform" id="platform-heat" aria-labelledby="heat-name" aria-describedby="heat-description heat-summary">
         <div class="platform-sign"><span class="number" id="heat-name">PLATFORM 1 · HEAT</span><span class="label">What explains the heat</span></div>
@@ -295,6 +348,7 @@ footer a:hover { color: var(--amber); }
     <p class="preview-note sample-note">Simulated readings at four times speed. HOLD pauses the sample clock, including recordings. Nothing here reads your Mac or saves a session after reload.</p>
     <p class="preview-note">In the app, Control + Option + T opens the board from any app. Settings offers T, H or OFF. This webpage does not register a global shortcut. Pressure remains a separate OS assessment, not a temperature threshold.</p>
   </section>
+  </details>
 
   <section class="ticket" aria-labelledby="ticket-title">
     <div class="machine">
@@ -337,6 +391,30 @@ footer a:hover { color: var(--amber); }
 
 <script>
 (() => {
+  const previewBoards = document.querySelector(".preview-boards");
+  const demo = document.querySelector(".sample-demo");
+  const previewImage = document.getElementById("preview-image");
+  const previewReading = document.getElementById("preview-reading");
+  const previews = {
+    heat: [1316, "Thermals HEAT board with an amber and red plume behind the temperature.",
+      "See temperature and recent history, with system and GPU power, fan speed, and thermal pressure alongside."],
+    cpu: [1442, "Thermals CPU board with a violet field linking the load to the core readings.",
+      "Check whole-system load, individual cores, load history, and the busiest processes."],
+    ram: [1408, "Thermals Memory board with a blue waterline behind the memory breakdown.",
+      "See how memory is used, what can be reclaimed, and how much memory pressure macOS reports."]
+  };
+  const previewButtons = [...previewBoards.querySelectorAll("button")];
+  previewBoards.hidden = false;
+  previewButtons.forEach(button => button.addEventListener("click", () => {
+    if (button.getAttribute("aria-pressed") === "true") return;
+    previewButtons.forEach(item => item.setAttribute("aria-pressed", String(item === button)));
+    const board = button.dataset.preview;
+    const [height, alt, reading] = previews[board];
+    previewImage.height = height;
+    previewImage.alt = alt;
+    previewImage.src = `boards/${board}.webp`;
+    previewReading.textContent = reading;
+  }));
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let settling = true;
 
@@ -902,6 +980,7 @@ footer a:hover { color: var(--amber); }
 
   // Boards are drawn at the app's 1:1 size and scaled down to fit narrow platforms.
   const fit = () => {
+    if (!demo.open) return;
     const sizes = platforms.map(p => {
       const board = p.querySelector(".board"), scale = Math.min(1, p.clientWidth / board.offsetWidth);
       return {board, scale, height: board.offsetHeight * scale};
@@ -943,16 +1022,19 @@ footer a:hover { color: var(--amber); }
   const hold = document.getElementById("hold");
   const holdStrip = strip(4);
   document.getElementById("hold-strip").append(holdStrip.el);
-  let held = reduceMotion, onScreen = true;
+  let held = reduceMotion, onScreen = false;
   const showHold = () => { hold.setAttribute("aria-pressed", String(held)); holdStrip.set(held ? "RUN" : "HOLD", held ? WHITE : STEEL); };
   hold.addEventListener("click", () => { held = !held; showHold(); });
   new IntersectionObserver(([entry]) => { onScreen = entry.isIntersecting; }).observe(document.querySelector(".platforms"));
-  setInterval(() => { if (!held && onScreen && !document.hidden) { phase += 1; tick(); } }, 1500);
+  setInterval(() => { if (demo.open && !held && onScreen && !document.hidden) { phase += 1; tick(); } }, 1500);
 
   // With every platform in view, tabs would only move a lamp, so they show only when the track scrolls.
   const tabGroup = document.getElementById("tabs");
   const showTabs = () => { tabGroup.hidden = track.scrollWidth <= track.clientWidth + 1; };
   addEventListener("resize", showTabs);
+  demo.addEventListener("toggle", () => {
+    if (demo.open) { fit(); showTabs(); }
+  });
 
   for (let i = 0; i < 30; i++) {
     phase = i - 30 + 12;

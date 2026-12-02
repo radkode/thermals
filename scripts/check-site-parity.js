@@ -7,6 +7,7 @@ async page => {
   await page.emulateMedia({reducedMotion: 'reduce'});
   await page.clock.install();
   await page.goto(url);
+  await page.locator('.sample-demo > summary').click();
   await page.evaluate(() => document.fonts.ready);
   await page.locator('#track').scrollIntoViewIfNeeded();
   await page.locator('#all-sensors summary').click();
