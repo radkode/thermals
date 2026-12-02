@@ -1,6 +1,12 @@
 # Website parity with Thermals
 
-> **2026-11-30:** [#111](https://github.com/radkode/thermals/issues/111) replaced the split-flap popover and removed the view code this contract maps to. The site still shows the old popover. Until [#112](https://github.com/radkode/thermals/issues/112) settles what the site should show, read the mappings below against `main` at `989eca8`.
+## Current Updraft popover
+
+The website's first three board previews are native SwiftUI captures with synthetic data. The HEAT capture shows the temperature plume and thermal pressure. CPU shows whole-system load, individual cores and processes. Memory shows used RAM, its composition and the OS pressure assessment. The controls switch between still images. Each image has descriptive alternative text, with a separate board description that updates on selection.
+
+For 0.6.1, `Thermals/` and `ThermalsTests/` at the snapshot revision `22cff76` match the released source at `8ce0a85`. To refresh, use the [README snapshot command](../README.md#design-snapshots), then encode `popover-hot.png`, `popover-cpu-hot.png` and `popover-ram-high-normal.png` as `site/boards/{heat,cpu,ram}.webp` with `cwebp -q 83`. Update the image heights, descriptions and displayed app version when the captures change. Verify at 320 and 1440px with the picker and keyboard, and review the rendered text on the smallest viewport. [#112](https://github.com/radkode/thermals/issues/112)
+
+The original split-flap demo opens on demand and is labeled as the 0.5.0 popover. The contracts below describe that demo and its historical comparison with the native source at `989eca8`.
 
 ## Selected continuation: current app features
 

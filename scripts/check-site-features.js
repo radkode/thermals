@@ -6,9 +6,10 @@ async page => {
   await page.emulateMedia({reducedMotion: 'reduce'});
   await page.clock.install();
   await page.goto(url);
+  await page.locator('.sample-demo > summary').click();
   await page.evaluate(() => document.fonts.ready);
   await page.locator('#work-session').scrollIntoViewIfNeeded();
-  assert((await page.locator('#preview-note').innerText()).includes('Included in Thermals 0.5.0'), 'Identify the features in the published release');
+  assert((await page.locator('#preview-note').innerText()).includes('earlier Thermals 0.5.0 popover'), 'Identify the demo as the earlier release');
   assert(await page.getByRole('button', {name: 'Start a sample work session', exact: true}).isVisible(), 'Session actions must be exposed to accessibility');
   assert(!(await page.locator('main').innerText()).includes('next app version'), 'Shipped features are not described as upcoming');
   assert(await page.locator('footer a[href="https://github.com/radkode/thermals"]').isVisible() && await page.locator('.facts a[href="https://github.com/radkode/thermals/security/advisories/new"]').isVisible(), 'Link the public source and private security reporting');
@@ -113,6 +114,7 @@ async page => {
   assert(await page.locator('.tab[aria-pressed="true"]').getAttribute('data-board') === 'cpu', 'HEAT inspection opens CPU');
   assert(await page.locator('#platform-cpu').evaluate(el => el === document.activeElement), 'CPU inspection transfers keyboard focus');
   await page.reload();
+  await page.locator('.sample-demo > summary').click();
   assert(!await page.locator('#last-session').isVisible(), 'Reload clears sample receipts');
   assert(errors.length === 0, `Browser errors: ${errors.join(', ')}`);
   return {states: states.length, header: 'passed', peak: 'passed', trend: 'passed', episodes: 'passed', sessions: 'passed', copyAndRecovery: 'passed', mobile: 'passed', browserErrors: errors};

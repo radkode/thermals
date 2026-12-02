@@ -2,6 +2,8 @@ async page => {
   const url = page.url();
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
+  const assets = [];
+  page.on('request', request => assets.push(request.url()));
   const assert = (condition, message) => { if (!condition) throw new Error(message); };
   const selected = () => page.locator('.tab[aria-pressed="true"]').getAttribute('data-board');
   const waitForSelection = name => page.waitForFunction(name =>
@@ -11,8 +13,31 @@ async page => {
   await page.emulateMedia({reducedMotion: 'no-preference'});
   for (const width of [320, 390, 768, 820, 1024, 1180, 1200, 1440]) {
     await page.setViewportSize({width, height: 900});
+    assets.length = 0;
     await page.goto(url);
     await page.evaluate(() => document.fonts.ready);
+    assert(!(await page.locator('.sample-demo').evaluate(el => el.open)), 'The earlier demo starts closed');
+    const preview = page.locator('#preview-image');
+    const controls = page.getByRole('group', {name: 'Current app boards'});
+    assert((await controls.getByRole('button', {pressed: true}).innerText()) === 'HEAT', 'HEAT is the initial preview');
+    await preview.scrollIntoViewIfNeeded();
+    assert(await preview.evaluate(async el => { await el.decode(); return el.naturalWidth === 800 && el.getBoundingClientRect().right <= innerWidth; }),
+      `The released popover preview must load and fit at ${width}px`);
+    const boardAssets = assets.filter(asset => /\/boards\/.*\.webp$/.test(asset));
+    assert(boardAssets.length === 1 && boardAssets[0].endsWith('/heat.webp'), 'Load only HEAT until another preview is selected');
+    if (width === 320 || width === 1440) {
+      for (const [name, file] of [['CPU', 'cpu'], ['Memory', 'ram'], ['HEAT', 'heat']]) {
+        const button = controls.getByRole('button', {name, exact: true});
+        await button.focus();
+        await page.keyboard.press('Enter');
+        assert((await controls.getByRole('button', {pressed: true}).innerText()) === name, `${name} is the selected preview`);
+        assert(await preview.evaluate(async (el, {name, file}) => {
+          await el.decode();
+          return el.src.endsWith(`/${file}.webp`) && el.alt.includes(name);
+        }, {name, file}), `${name} must load with descriptive alt text`);
+      }
+    }
+    await page.locator('.sample-demo > summary').click();
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Page overflows at ${width}px`);
     const tabsVisible = await page.locator('#tabs').isVisible();
     assert(tabsVisible === (width < 1196), `Picker visibility at ${width}px`);
@@ -33,6 +58,7 @@ async page => {
 
   await page.setViewportSize({width: 390, height: 900});
   await page.goto(url);
+  await page.locator('.sample-demo > summary').click();
   await page.locator('.tab[data-board="ram"]').focus();
   await page.keyboard.press('Enter');
   await page.waitForTimeout(750);
@@ -79,7 +105,10 @@ async page => {
   results.push({offscreenMutations: mutations, holdRun: 'passed'});
 
   await page.emulateMedia({reducedMotion: 'reduce'});
+  assets.length = 0;
   await page.goto(url);
+  await page.locator('.sample-demo > summary').click();
+  await page.evaluate(() => document.fonts.ready);
   assert(await page.locator('#hold').getAttribute('aria-pressed') === 'true', 'Reduce Motion must start held');
   await page.locator('.tab[data-board="ram"]').click();
   await page.waitForTimeout(200);
@@ -92,8 +121,9 @@ async page => {
     assert(await page.evaluate(() => navigator.clipboard.readText()) === 'brew install --cask radkode/thermals/thermals', 'Install command copied exactly');
   }
   assert(await page.locator('a.download').getAttribute('href') === 'https://github.com/radkode/homebrew-thermals/releases/latest', 'Release destination preserved');
-  const fonts = await page.evaluate(() => performance.getEntriesByType('resource').filter(r => /\.(woff2|ttf)$/.test(r.name)).map(r => r.name));
-  assert(fonts.length === 2 && fonts.every(name => name.endsWith('.woff2')), 'Load each WOFF2 font once');
+  const fonts = assets.filter(asset => /\.(woff2|ttf)$/.test(asset));
+  assert(fonts.length === 2 && new Set(fonts).size === 2 && fonts.every(name => name.endsWith('.woff2')),
+    `Load each WOFF2 font once. Observed ${fonts.join(', ')}`);
   assert(errors.length === 0, `Browser errors: ${errors.join(', ')}`);
   results.push({reducedMotion: 'passed', copyButtons: 'passed', download: 'passed', fonts: 'passed', browserErrors: errors});
   return results;

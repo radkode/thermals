@@ -2,6 +2,8 @@
 
 Owner-requested performance work and board-picker repair, 2026-10-28. Tracked in [#32](https://github.com/radkode/thermals/issues/32) and [#33](https://github.com/radkode/thermals/issues/33). Scope is `site/`; native-app changes and website semantic parity ([#30](https://github.com/radkode/thermals/issues/30)) are separate work.
 
+The Updraft preview uses three WebP captures totaling about 206 KiB. The browser fetches HEAT on startup and fetches CPU and Memory on selection. The preview has no frame loop. The original sample clock freezes while its disclosure is closed, as well as when held, offscreen or in a hidden tab. The measurements below describe the original demo before this change. [#112](https://github.com/radkode/thermals/issues/112)
+
 ## Findings and implementation
 
 - Startup called the full DOM-writing sample update 30 times to seed the charts. Seed the numeric histories directly and render once. Preserve the original initial sample and the subsequent 1.5-second cadence.

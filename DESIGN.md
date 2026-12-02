@@ -264,7 +264,7 @@ The tabs are Heat, CPU and Memory (Cmd-1 to Cmd-3). The gear opens and closes Se
 Every option shows, and the selected one is filled with ink. Settings uses it for the menu bar, units, shortcut key, update interval, heat alerts and launch at login. Notes and their buttons sit under the row they explain. That includes notification permission, a pending or failed login item, and a shortcut that could not be registered.
 
 ### Website (thermals.dev)
-The website keeps the split-flap board, and shows sample readings from the popover as it was before Updraft. Moving it to this design is its own piece of work. The [website parity contract](./docs/website-parity.md) maps what it shows to the app. Keep the rendering constraints in [website performance](./docs/website-performance.md). Changing site files deploys to production.
+The website keeps the split-flap wordmark and menu bar preview and shows the current Updraft popover in native HEAT, CPU and Memory captures. The older interactive boards sit under a labeled disclosure. The [website parity contract](./docs/website-parity.md) records how to refresh the captures. Keep the rendering constraints in [website performance](./docs/website-performance.md). Changing site files deploys to production.
 
 ### App Icon
 The lamp bank from the split-flap popover is the mark: 7 columns by 8 rows of lenses in a flap-black housing. The columns climb from cool to burn, each lens tinted by its row's heat, with unlit HOT and BURN lenses at 16%. It sits on an 824pt continuous squircle (185.4pt radius) in a steel gradient, on the 1024pt macOS grid. The owner chose it over a single flap cell with a degree sign, which read as an O and blurred to a ring at 16px. Source: `AppIcon` in `ThermalsTests/AppIconTests.swift`.
