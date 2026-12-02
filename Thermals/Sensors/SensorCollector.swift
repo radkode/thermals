@@ -30,6 +30,8 @@ actor SensorCollector {
     private var gpuMeter = GPUPowerMeter()
 
     func sample() -> SensorSample {
+        let trace = PerformanceTrace.signpost.beginInterval("Collect sensors")
+        defer { PerformanceTrace.signpost.endInterval("Collect sensors", trace) }
         let date = Date.now
         let elapsed = SensorSample.elapsedNow
         let sensors = TemperatureSensors.byName(TemperatureSensors.usable(temperatures?.read() ?? []))

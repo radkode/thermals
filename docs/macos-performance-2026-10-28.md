@@ -4,11 +4,11 @@ Tracking: [#59](https://github.com/radkode/thermals/issues/59). Scope is analysi
 
 ## Assessment
 
-Thermals has low observed average CPU use, but blocks its main actor on hardware and process queries. Responsiveness is the first optimization target. In an optimized component probe, a complete synchronous refresh took **39.0 ms median**, or **60.0 ms with RAM process footprints enabled**. Temperature HID reads dominate elapsed time; RAM adds a process-count-dependent scan. A stack sample of the installed release independently confirms the HID IPC on its main thread.
+At the assessed revision, hardware and process queries blocked the main actor. Responsiveness was the first optimization target. In an optimized component probe, a complete synchronous refresh took **39.0 ms median**, or **60.0 ms with RAM process footprints enabled**. Temperature HID reads dominated elapsed time. RAM added a process-count-dependent scan. A stack sample of the installed release independently confirms the HID IPC on its main thread.
 
 Rendering deserves a second investigation. Creating and rasterizing a complete board at 2x took **74.9–93.7 ms median**, or **193.5 ms for the 48-core CPU fixture**. These are fresh view-graph/offscreen-render costs, not live opening latency, animation frame times or evidence that every update rebuilds the entire board.
 
-The installed release used **0.109% of one CPU core** over a 60.21-second unattended capture. Its physical footprint was about **189 MiB**, with only **112 KiB net growth** in that window. This is not evidence of a sustained CPU problem or a memory leak. Native automation could not determine panel visibility, so the capture must not be described as a verified closed-popover baseline.
+The installed release used **4.52% of one CPU core** over a 60.21-second unattended capture after correcting the Mach timebase conversion. Its physical footprint was about **189 MiB**, with **112 KiB net growth** in that window. Panel visibility was unknown, so this run establishes neither a closed-popover baseline nor long-term memory behavior. [#114](https://github.com/radkode/thermals/issues/114)
 
 ## Revision and measurement contract
 
@@ -92,9 +92,9 @@ These are candidates to inspect in a live SwiftUI trace, not reasons to replace 
 
 ## Installed-process CPU, memory and wakeups
 
-The 61 observations span 60.208 seconds and use `proc_pid_rusage(RUSAGE_INFO_V4)`, with cumulative CPU deltas divided by actual monotonic elapsed time. The installed app's selected refresh rate and panel visibility were not inspected:
+The 61 observations span 60.208 seconds and use `proc_pid_rusage(RUSAGE_INFO_V4)`. Cumulative CPU counters are Mach ticks. The corrected calculation multiplies by this Mac's timebase, 125/3 nanoseconds per tick, before dividing by elapsed time. The original capture did not record refresh rate or panel visibility.
 
-- Self CPU: **0.1086% of one core**; child CPU delta: zero in this window.
+- Self CPU was **4.52% of one core**. The child CPU delta was zero.
 - Physical footprint: **188.548 → 188.657 MiB**, observed range **188.532–193.001 MiB**.
 - Resident size: **59.938 → 54.266 MiB**, observed range **34.344–62.250 MiB**. Resident size and physical footprint are different measures and must not be conflated.
 - Interrupt wakeups: **3,143**, approximately **52.2/s**; package-idle wakeups: **3**, approximately **0.05/s**. These are kernel counters, not timer fire counts or a battery-energy reading.

@@ -239,7 +239,8 @@
     "seconds": 60.207980583,
     "observations": 61,
     "panel_visibility": "unverified",
-    "one_core_cpu_percent": 0.10855832626689178,
+    "one_core_cpu_percent": 4.523263594453824,
+    "cpu_nanoseconds_per_mach_tick": 41.666666666666664,
     "child_cpu_ns_delta": 0,
     "counters": {
       "footprint": {

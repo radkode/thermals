@@ -68,6 +68,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     }
 
     func popoverDidClose(_ notification: Notification) {
+        PerformanceTrace.signpost.emitEvent("Close popover")
         (popover.contentViewController as? NSHostingController<PopoverView>)?.rootView.panelIsVisible = false
         monitor.samplesProcesses = false
         monitor.samplesAppMemory = false

@@ -198,7 +198,17 @@ struct PopoverView: View {
         if notificationAccess == .allowed { notificationError = false }
     }
 
-    private func updateSampling() { sample(settingsOpen || !panelIsVisible ? nil : board) }
+    private func updateSampling() {
+        if panelIsVisible && !preview {
+            switch settingsOpen ? nil : board {
+            case .heat: PerformanceTrace.signpost.emitEvent("Show HEAT")
+            case .cpu: PerformanceTrace.signpost.emitEvent("Show CPU")
+            case .ram: PerformanceTrace.signpost.emitEvent("Show RAM")
+            case nil: PerformanceTrace.signpost.emitEvent("Show Settings")
+            }
+        }
+        sample(settingsOpen || !panelIsVisible ? nil : board)
+    }
     private func sample(_ board: BoardKind?) {
         guard !preview else { return }
         let sampling = BoardSampling(board)
