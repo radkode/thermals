@@ -33,26 +33,13 @@ if [[ -z "$version" || "$version" != "$pinned" || ! "$checksum" =~ ^[0-9a-f]{64}
   exit "$status"
 fi
 
-repo=sparkle-project/Sparkle
-url="https://github.com/$repo/releases/download/$version/$asset"
+url="https://github.com/sparkle-project/Sparkle/releases/download/$version/$asset"
 grep -Fq "$url" "$log" || exit "$status"
 
-echo "Retrying Sparkle $version through the GitHub Releases API"
-asset_id="$(curl --fail --silent --show-error --location \
-  "https://api.github.com/repos/$repo/releases/tags/$version" | python3 -c '
-import json, sys
-assets = [asset["id"] for asset in json.load(sys.stdin)["assets"] if asset["name"] == sys.argv[1]]
-if len(assets) != 1 or not isinstance(assets[0], int):
-    sys.exit("Expected exactly one SwiftPM binary asset on the Sparkle release")
-print(assets[0])
-' "$asset")"
-
+echo "Retrying Sparkle $version with a fresh GitHub release redirect"
 mkdir -p "$cache/artifacts"
 archive="$(mktemp "$cache/artifacts/.thermals-sparkle.XXXXXX")"
-curl --fail --silent --show-error --location --retry 2 --retry-all-errors \
-  -H 'Accept: application/octet-stream' --output "$archive" \
-  "https://api.github.com/repos/$repo/releases/assets/$asset_id"
-printf '%s  %s\n' "$checksum" "$archive" | shasum -a 256 --check
+bash "$(dirname "$0")/download-release-asset.sh" "$url" "$checksum" "$archive"
 # SwiftPM indexes verified binary archives by the C99 identifier for the manifest URL.
 cache_key="$(printf '%s' "$url" | LC_ALL=C tr -c 'a-zA-Z0-9_' '_')"
 mv -f "$archive" "$cache/artifacts/$cache_key"

@@ -38,14 +38,16 @@ exit 74
 ''')
         self.stub(binaries / "curl", f'''#!/usr/bin/env bash
 echo curl >> calls
-case "${{@: -1}}" in
-  */releases/tags/{VERSION}) printf '%s' '{{"assets":[{{"id":123,"name":"{ZIP}"}}]}}' ;;
-  */releases/assets/123)
-    while [[ "$1" != --output ]]; do shift; done
-    if [[ "$TEST_CASE" = checksum ]]; then printf 'wrong archive' > "$2"
-    else printf '%s' '{ARCHIVE.decode()}' > "$2"; fi ;;
-  *) exit 50 ;;
-esac
+url="${{@: -1}}"
+[[ "$url" == "https://github.com/sparkle-project/Sparkle/releases/download/{VERSION}/{ZIP}?thermals_download="* ]] || exit 50
+printf '%s\n' "$url" >> urls
+if [[ "$TEST_CASE" = unavailable || "$TEST_CASE" = retry && $(wc -l < urls) -eq 1 ]]; then
+  echo 'curl: (22) HTTP 618' >&2
+  exit 22
+fi
+while [[ "$1" != --output ]]; do shift; done
+if [[ "$TEST_CASE" = checksum ]]; then printf 'wrong archive' > "$2"
+else printf '%s' '{ARCHIVE.decode()}' > "$2"; fi
 ''')
         self.environment = os.environ | {"PATH": f"{binaries}:{os.environ['PATH']}"}
 
@@ -58,7 +60,7 @@ esac
         return subprocess.run(["bash", SCRIPT, "build", self.root / "cache"], cwd=self.root,
                               env=self.environment | {"TEST_CASE": case}, text=True, capture_output=True)
 
-    def test_normal_resolution_does_not_fetch_from_the_api(self):
+    def test_normal_resolution_does_not_download_another_archive(self):
         attempt = self.resolve("normal")
         self.assertEqual(attempt.returncode, 0, attempt.stderr)
         self.assertEqual(self.calls.read_text(), "xcodebuild\n")
@@ -74,11 +76,21 @@ esac
         self.assertEqual(attempt.returncode, 0, attempt.stdout + attempt.stderr)
         self.assertEqual(self.calls.read_text(), "xcodebuild\ncurl\ncurl\nxcodebuild\n")
         self.assertEqual(self.cache.read_bytes(), ARCHIVE)
+        urls = (self.root / "urls").read_text().splitlines()
+        self.assertEqual(len(set(urls)), 2)
 
     def test_checksum_failure_never_populates_the_cache_or_retries_xcode(self):
         attempt = self.resolve("checksum")
         self.assertNotEqual(attempt.returncode, 0)
-        self.assertEqual(self.calls.read_text(), "xcodebuild\ncurl\ncurl\n")
+        self.assertEqual(self.calls.read_text(), "xcodebuild\ncurl\n")
+        self.assertEqual(list(self.cache.parent.iterdir()), [])
+
+    def test_download_failure_stops_after_three_attempts(self):
+        attempt = self.resolve("unavailable")
+        self.assertNotEqual(attempt.returncode, 0)
+        self.assertEqual(self.calls.read_text(), "xcodebuild\n" + "curl\n" * 3)
+        urls = (self.root / "urls").read_text().splitlines()
+        self.assertEqual(len(set(urls)), 3)
         self.assertEqual(list(self.cache.parent.iterdir()), [])
 
     def test_manifest_version_must_match_the_project_pin(self):
