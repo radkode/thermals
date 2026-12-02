@@ -199,7 +199,11 @@ final class Monitor {
         let collector = SensorCollector()
         self.collect = collect ?? { await collector.sample() }
         collectAppMemory = {
-            await Task.detached(priority: .utility) { MemoryStats.appFootprints().map(MemoryStats.ranked) }.value
+            await Task.detached(priority: .utility) {
+                let trace = PerformanceTrace.signpost.beginInterval("Collect app footprints")
+                defer { PerformanceTrace.signpost.endInterval("Collect app footprints", trace) }
+                return MemoryStats.appFootprints().map(MemoryStats.ranked)
+            }.value
         }
         collectProcesses = { await Task.detached(priority: .utility) { ProcessSampler.snapshot() }.value }
         rate = defaults.string(forKey: Self.rateKey).flatMap(SampleRate.init(rawValue:)) ?? .six
@@ -257,6 +261,7 @@ final class Monitor {
     }
 
     func prepareForSleep() {
+        PerformanceTrace.signpost.emitEvent("Will sleep")
         sleeping = true
         sleepGeneration += 1
         interrupted = true
@@ -269,12 +274,15 @@ final class Monitor {
 
     func resumeAfterSleep() async {
         if !sleeping { return }
+        PerformanceTrace.signpost.emitEvent("Did wake")
         sleeping = false
         await refreshTask?.value
         if interrupted { await refresh() }
     }
 
     private func apply(_ sample: SensorSample) {
+        let trace = PerformanceTrace.signpost.beginInterval("Publish readings")
+        defer { PerformanceTrace.signpost.endInterval("Publish readings", trace) }
         let now = sample.date
         let seconds = sample.observationSeconds
         let elapsed = previousObservation.map { seconds - $0.seconds }

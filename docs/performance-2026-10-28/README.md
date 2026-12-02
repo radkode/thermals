@@ -73,7 +73,7 @@ sample APP_PID 20 2 -file build/performance-recheck/stacks.txt
 vmmap -summary APP_PID > build/performance-recheck/vmmap.txt
 ```
 
-Run the counter window before attaching the sampler. Record visibility, selected board/rate, warmup, power state and other workloads whenever observable. CPU percentage is `100 * delta(cpu_ns) / delta(uptime_ns)`, so 100% means one core. Child CPU must be reported separately. A successful capture needs all requested rows and exit status zero; a disappearing process is a failed capture. These sources do not measure app-specific watts, live frame time or prove a leak.
+Run the counter window before attaching the sampler. Record visibility, selected board/rate, warmup, power state and other workloads whenever observable. The probe converts process and child CPU ticks using `mach_timebase_info`. CPU percentage is `100 * delta(cpu_ns) / delta(uptime_ns)`, so 100% means one core. Report child CPU separately and use `ps` for any live child processes. A successful capture needs all requested rows and exit status zero. These counters do not measure app-specific watts or live frame time. For current visibility, sleep/wake and signpost procedures, see the [runtime verification matrix](../runtime-verification.md).
 
 Record stdout, stderr and producer exit status for every command. The original raw captures and hashes are indexed in [measurements.json](./measurements.json); its summaries are durable even if ignored build artifacts are removed. The commands above rebuild probes without changing application source or bypassing library validation.
 
