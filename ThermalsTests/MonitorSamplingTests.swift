@@ -74,6 +74,9 @@ struct MonitorSamplingTests {
         let date = await source.lastDate
         #expect(last.peak == temperature)
         #expect(last.endedAt == date)
+        monitor.labelLastSession("8 jobs")
+        let restarted = Monitor(defaults: defaults, collect: { await source.read() })
+        #expect(restarted.sessions.last?.workload == "8 jobs")
         let data = try #require(defaults.data(forKey: ThermalSessions.storageKey))
         let saved = try JSONDecoder().decode(ThermalSessions.self, from: data)
         #expect(saved == monitor.sessions)
