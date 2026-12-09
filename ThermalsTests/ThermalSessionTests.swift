@@ -170,4 +170,34 @@ extension ThermalSessionTests {
             #expect(pair.change(for: .energy, unit: .celsius) == nil)
         }
     }
+
+    @Test func changesUseTheRecordedPrecisionAndDurationsMatchTheReceipt() throws {
+        var before = recorded(60.49)
+        var after = recorded(60.51)
+        before.energyWh = 1.0049
+        after.energyWh = 1.0051
+        before.elapsedSeconds = 59.8
+        after.elapsedSeconds = 60.1
+        before.pressureSeconds = 9.49
+        after.pressureSeconds = 9.51
+        for run in [before, after] {
+            let elapsed = try #require(SessionComparison.Metric.elapsed.value(in: run, unit: .celsius))
+            let display = SessionComparison.Metric.elapsed.format(elapsed, unit: .celsius)
+            #expect(run.receipt(unit: .celsius).contains("Duration: \(display)\n"))
+        }
+        before.observedSeconds = 59.8
+        before.powerSeconds = 59.8
+        after.observedSeconds = 60.1
+        after.powerSeconds = 60.1
+        for pair in [SessionComparison(previous: before, latest: after),
+                     SessionComparison(previous: after, latest: before)] {
+            #expect(pair.change(for: .elapsed, unit: .celsius) == "0s")
+            #expect(pair.change(for: .pressure, unit: .celsius) == "0s")
+            #expect(pair.change(for: .peak, unit: .celsius) == "0°C")
+            #expect(pair.change(for: .energy, unit: .celsius) == "0.00 Wh")
+        }
+        let nearOneDegree = SessionComparison(previous: recorded(62.51), latest: recorded(63.49))
+        #expect(nearOneDegree.change(for: .peak, unit: .celsius) == "+1°C")
+        #expect(nearOneDegree.change(for: .peak, unit: .fahrenheit) == "+2°F")
+    }
 }

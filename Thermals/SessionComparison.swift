@@ -12,17 +12,17 @@ struct SessionComparison {
 
         func value(in run: ThermalSession, unit: TemperatureUnit) -> Double? {
             switch self {
-            case .elapsed: run.duration.rounded()
-            case .peak: run.peak.map { unit.value($0).rounded() }
-            case .pressure: run.observedSeconds > 0 ? run.pressureSeconds.rounded() : nil
-            case .energy: run.powerSeconds > 0 ? (run.energyWh * 100).rounded() / 100 : nil
+            case .elapsed: run.duration
+            case .peak: run.peak.map(unit.value)
+            case .pressure: run.observedSeconds > 0 ? run.pressureSeconds : nil
+            case .energy: run.powerSeconds > 0 ? run.energyWh : nil
             }
         }
 
         func format(_ value: Double, unit: TemperatureUnit) -> String {
             switch self {
             case .elapsed, .pressure: Format.duration(value)
-            case .peak: "\(Int(value))\(unit.title)"
+            case .peak: "\(Int(value.rounded()))\(unit.title)"
             case .energy: String(format: "%.2f Wh", value)
             }
         }
@@ -54,7 +54,8 @@ struct SessionComparison {
     func change(for metric: Metric, unit: TemperatureUnit) -> String? {
         guard limitation(for: metric) == nil, let before = metric.value(in: previous, unit: unit),
               let after = metric.value(in: latest, unit: unit) else { return nil }
-        let change = after - before
+        let scale = metric == .energy ? 100.0 : 1.0
+        let change = ((after - before) * scale).rounded() / scale
         let sign = change > 0 ? "+" : change < 0 ? "−" : ""
         return sign + metric.format(abs(change), unit: unit)
     }
