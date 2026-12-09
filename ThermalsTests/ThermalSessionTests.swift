@@ -92,3 +92,82 @@ struct ThermalSessionTests {
         #expect(restored.receipt(unit: .celsius).contains("Peak PMU temperature: 88°C"))
     }
 }
+
+extension ThermalSessionTests {
+    private func recorded(_ temperature: Double, source: TemperatureSource = .die, power: Double? = 36) -> ThermalSession {
+        var run = ThermalSession(at: start)
+        for seconds in [0, 10, 20] {
+            run.observe(at: start.addingTimeInterval(Double(seconds)), celsius: temperature, pressure: .serious,
+                        watts: power, source: source, power: .charging)
+        }
+        run.endedAt = run.lastObservedAt
+        return run
+    }
+
+    @Test func upgradesOldReceiptsAndKeepsOnlyTheTwoMostRecent() throws {
+        let receipt = """
+        {"last":{"startedAt":0,"lastObservedAt":10,"endedAt":10,"interrupted":false,"hasGaps":false,
+        "peak":60,"peakSource":"die","observedSeconds":10,"pressureSeconds":0,"energyWh":0,
+        "powerSeconds":0,"previousPressure":false,"hasSample":true}}
+        """
+        var sessions = try JSONDecoder().decode(ThermalSessions.self, from: Data(receipt.utf8))
+        let legacy = try #require(sessions.last)
+        #expect(sessions.previous == nil && legacy.startContext == nil)
+        sessions.start(at: start)
+        sessions.observe(at: start, celsius: 44, pressure: .nominal, watts: 36, source: .die, power: .battery)
+        sessions.observe(at: start.addingTimeInterval(10), celsius: 72, pressure: .serious, watts: 36, source: .die)
+        sessions.finish()
+        sessions.labelLast("4 jobs")
+        let first = try #require(sessions.last)
+        #expect(sessions.previous == legacy)
+        #expect(first.startContext?.temperature == 44 && first.startContext?.power == .battery)
+        #expect(SessionComparison(previous: legacy, latest: first).change(for: .peak, unit: .celsius) == nil)
+        sessions.start(at: start.addingTimeInterval(30))
+        sessions = try JSONDecoder().decode(ThermalSessions.self, from: JSONEncoder().encode(sessions))
+        sessions.finish(interrupted: true)
+        sessions.finish()
+        #expect(sessions.previous == first && sessions.last?.interrupted == true)
+        #expect(sessions.previous?.workload == "4 jobs")
+        #expect(!first.receipt(unit: .celsius).contains("4 jobs"))
+    }
+
+    @Test func comparesOnlyCoveredMetricsInDisplayUnits() {
+        let first = recorded(60)
+        var second = recorded(55, power: 18)
+        second.pressureSeconds = 0
+        let pair = SessionComparison(previous: first, latest: second)
+        #expect(pair.change(for: .peak, unit: .fahrenheit) == "−9°F")
+        #expect(pair.change(for: .elapsed, unit: .celsius) == "0s")
+        #expect(pair.change(for: .energy, unit: .celsius) == "−0.10 Wh")
+        #expect(pair.change(for: .pressure, unit: .celsius) == "−20s")
+        second.powerSeconds = 17.99
+        #expect(SessionComparison(previous: first, latest: second).change(for: .energy, unit: .celsius) == nil)
+        second.powerSeconds = 18
+        #expect(SessionComparison(previous: first, latest: second).change(for: .energy, unit: .celsius) != nil)
+        second.observedSeconds = 10
+        let gapped = SessionComparison(previous: first, latest: second)
+        #expect(gapped.change(for: .pressure, unit: .celsius) == nil)
+        #expect(gapped.change(for: .elapsed, unit: .celsius) == "0s")
+        second.interrupted = true
+        #expect(SessionComparison.Metric.allCases.allSatisfy {
+            SessionComparison(previous: first, latest: second).change(for: $0, unit: .celsius) == nil
+        })
+    }
+
+    @Test func missingOrMixedTemperatureNeverProducesAPeakChange() {
+        let first = recorded(60)
+        let fallback = recorded(60, source: .pmuFallback)
+        #expect(SessionComparison(previous: first, latest: fallback).change(for: .peak, unit: .celsius) == nil)
+        for reading in [nil, 40.0] {
+            var run = first
+            run.endedAt = nil
+            run.observe(at: start.addingTimeInterval(30), celsius: reading, pressure: .nominal,
+                        watts: nil, source: .pmuFallback)
+            #expect(run.peakSource == .die)
+            let pair = SessionComparison(previous: first, latest: run)
+            #expect(pair.change(for: .peak, unit: .celsius) == nil)
+            #expect(pair.change(for: .pressure, unit: .celsius) != nil)
+            #expect(pair.change(for: .energy, unit: .celsius) == nil)
+        }
+    }
+}

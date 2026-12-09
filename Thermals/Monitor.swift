@@ -315,7 +315,8 @@ final class Monitor {
             if sessions.current != nil {
                 let duration = sessionStartedAt.flatMap { start in sample.elapsed.map { max(0, $0 - start) } }
                 sessions.observe(at: now, celsius: cpuTemperature, pressure: thermalState, watts: systemPower,
-                                 source: selectedTemperature?.source, elapsed: elapsed, duration: duration, interrupted: resumed)
+                                 source: selectedTemperature?.source, power: powerSource?.state, elapsed: elapsed,
+                                 duration: duration, interrupted: resumed)
                 saveSessions()
             }
             let previous = episodes
@@ -390,6 +391,11 @@ final class Monitor {
         sessions.finish()
         sessionStartedAt = nil
         saveSessions()
+    }
+
+    func labelLastSession(_ label: String) {
+        sessions.labelLast(label)
+        if tracksPeak { saveSessions() }
     }
 
     private func saveSessions() {

@@ -71,6 +71,7 @@ struct PopoverSnapshotTests {
         defer { window.close() }
         let cases: [(monitor: Monitor, board: BoardKind, open: Set<HeatSection>, height: CGFloat, needsScroll: Bool)] = [
             (PreviewMonitors.burning(), .heat, Self.everything, 736, true),
+            (PreviewMonitors.sessionReceipt(comparison: true), .heat, [.comparison], 736, true),
             (PreviewMonitors.hot(), .heat, [], 736, false),
             (PreviewMonitors.hot(), .cpu, [], 736, false),
             (PreviewMonitors.largeMachine(), .cpu, [], 736, false),
@@ -121,6 +122,29 @@ struct PopoverSnapshotTests {
         #expect(controller.view.frame.height < 520, "Settings must shrink through native sizing constraints")
     }
 
+    @Test func workloadCanBeNamedFromTheLatestReceipt() async throws {
+        let monitor = PreviewMonitors.sessionReceipt()
+        let controller = NSHostingController(rootView: PopoverView(monitor: monitor, pinnedBoard: .heat,
+                                                                   previewOpen: [.receipt], previewHeight: 1200))
+        let window = NSWindow(contentViewController: controller)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.orderFront(nil)
+        try await Task.sleep(for: .milliseconds(100))
+
+        func field(in view: NSView) -> NSTextField? {
+            if let field = view as? NSTextField, field.isEditable { return field }
+            return view.subviews.lazy.compactMap { field(in: $0) }.first
+        }
+        let input = try #require(field(in: controller.view))
+        #expect(window.makeFirstResponder(input))
+        let editor = try #require(input.currentEditor() as? NSTextView)
+        editor.insertText("4 jobs", replacementRange: editor.selectedRange())
+        window.makeFirstResponder(nil)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(monitor.sessions.last?.workload == "4 jobs")
+    }
+
     private func scrollViews(in view: NSView) -> [NSScrollView] {
         (view as? NSScrollView).map { [$0] } ?? view.subviews.flatMap { scrollViews(in: $0) }
     }
@@ -137,6 +161,7 @@ struct PopoverSnapshotTests {
     @Test func boardsFitWithPersistentScrollbars() throws {
         let boards: [(String, AnyView)] = [
             ("heat", AnyView(UpdraftHeatBoard(monitor: PreviewMonitors.burning(), open: .constant(Self.everything)))),
+            ("session-comparison", AnyView(UpdraftHeatBoard(monitor: PreviewMonitors.sessionReceipt(comparison: true), open: .constant([.comparison])))),
             ("heat-long-names", AnyView(UpdraftHeatBoard(monitor: PreviewMonitors.largeMachine(), open: .constant([.sensors])))),
             ("cpu", AnyView(UpdraftCPUBoard(monitor: PreviewMonitors.building(performance: 12, efficiency: 6)))),
             ("ram", AnyView(UpdraftRAMBoard(monitor: PreviewMonitors.tank()))),
@@ -167,6 +192,7 @@ struct PopoverSnapshotTests {
             ("burning", PreviewMonitors.burning(), .heat),
             ("sections-open", PreviewMonitors.burning(), .heat),
             ("session-receipt", PreviewMonitors.sessionReceipt(), .heat),
+            ("compare-sessions", PreviewMonitors.sessionReceipt(comparison: true), .heat),
             ("session-recording", PreviewMonitors.sessionReceipt(recording: true), .heat),
             ("no-sensors", PreviewMonitors.noSensors(), .heat),
             ("pmu-temperature", pmu, .heat),
@@ -199,7 +225,7 @@ struct PopoverSnapshotTests {
         ]
         for (name, monitor, board) in states {
             let unit: TemperatureUnit = name.hasSuffix("fahrenheit") ? .fahrenheit : .celsius
-            let height: CGFloat = name == "compact" ? 520 : name == "sections-open" ? 2000 : 768
+            let height: CGFloat = name == "compact" ? 520 : ["sections-open", "compare-sessions"].contains(name) ? 2000 : 768
             let view = PopoverView(
                 monitor: monitor, updater: name.hasPrefix("update") ? Updater(previewing: "0.3.3") : nil,
                 pinnedBoard: board, pinnedUnit: unit, previewLoginError: name == "login-error",
@@ -207,7 +233,7 @@ struct PopoverSnapshotTests {
                 previewLoginPending: name == "login-pending",
                 previewNotification: name.hasPrefix("settings-denied") ? .denied : name.hasPrefix("settings-permission-needed") ? .notRequested : .allowed,
                 previewAlerts: name.hasSuffix("-off") ? .off : .on,
-                previewOpen: name == "sections-open" ? Self.everything : [],
+                previewOpen: name == "sections-open" ? Self.everything : name == "compare-sessions" ? [.comparison] : [],
                 previewHeight: height
             ).environment(\.snapshotRendering, true)
             let renderer = ImageRenderer(content: view)

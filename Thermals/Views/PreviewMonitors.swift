@@ -34,15 +34,25 @@ enum PreviewMonitors {
                        powerSource: PowerSourceReading(state: .charging, adapterWatts: 96), sampledAt: referenceDate)
     }
 
-    static func sessionReceipt(recording: Bool = false) -> Monitor {
+    static func sessionReceipt(recording: Bool = false, comparison: Bool = false) -> Monitor {
         let source = recordedHeat()
         var sessions = ThermalSessions()
+        if comparison {
+            sessions.start(at: referenceDate.addingTimeInterval(-600))
+            for seconds in stride(from: -600.0, through: -450, by: 10) {
+                sessions.observe(at: referenceDate.addingTimeInterval(seconds), celsius: seconds == -600 ? 52 : 85,
+                                 pressure: .nominal, watts: 32, source: .die, power: .battery)
+            }
+            sessions.finish()
+            sessions.labelLast("Build with 4 jobs")
+        }
         sessions.start(at: referenceDate.addingTimeInterval(-120))
         for seconds in stride(from: -120.0, through: 0, by: 10) {
-            sessions.observe(at: referenceDate.addingTimeInterval(seconds), celsius: 93,
-                             pressure: seconds < -60 ? .serious : .nominal, watts: 45)
+            sessions.observe(at: referenceDate.addingTimeInterval(seconds), celsius: seconds == -120 ? 54 : 93,
+                             pressure: seconds < -60 ? .serious : .nominal, watts: 45, source: .die, power: .charging)
         }
         if !recording { sessions.finish() }
+        if comparison { sessions.labelLast("Build with 8 jobs") }
         return Monitor(sensors: source.sensors, cpuLoad: source.cpuLoad, thermalState: .nominal,
                        history: source.history, fans: source.fans, systemPower: 45, gpuPower: 10,
                        dailyPeak: source.dailyPeak, heatActivity: source.heatActivity, episodes: source.episodes,

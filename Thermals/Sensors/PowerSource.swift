@@ -2,7 +2,7 @@ import Foundation
 import IOKit.ps
 
 struct PowerSourceReading: Equatable {
-    enum State: String {
+    enum State: String, Codable {
         case battery = "ON BATTERY", charging = "CHARGING", pluggedIn = "PLUGGED IN"
         case external = "ON AC POWER", unavailable = "POWER UNKNOWN"
     }

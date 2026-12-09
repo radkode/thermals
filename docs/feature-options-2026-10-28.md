@@ -101,3 +101,7 @@ Separate follow-ups: sensor-test actor warning [#60](https://github.com/radkode/
 ## Release follow-through
 
 The owner subsequently authorized publication. All five selected features shipped in [Thermals 0.5.0/build 11](https://github.com/radkode/homebrew-thermals/releases/tag/v0.5.0), from `2c0e209`, alongside the temperature trend and performance improvements. The [performance report release checkpoint](./macos-performance-2026-10-28.md#release-checkpoint) records CI, signing, update-feed and installed-app verification. The website notice now describes these as released features while retaining its sample-data disclosure.
+
+## Two-session comparison
+
+The owner subsequently selected [#57](https://github.com/radkode/thermals/issues/57) for a comparison of the last two explicit work sessions. HEAT compares elapsed time, observed peak, serious/critical pressure time and measured whole-system energy. The two workload labels and starting conditions help interpret the differences. [Recording and comparison semantics](../README.md#how-readings-work)

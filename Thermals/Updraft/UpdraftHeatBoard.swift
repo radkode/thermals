@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The parts of HEAT that open in place.
-enum HeatSection: Hashable { case sensors, episodes, receipt }
+enum HeatSection: Hashable { case sensors, episodes, receipt, comparison }
 
 /// The die temperature above a plume that rises from the busiest processes.
 struct UpdraftHeatBoard: View {
@@ -254,7 +254,17 @@ struct UpdraftHeatBoard: View {
                         name: "Last session",
                         value: "\(Updraft.duration(last.duration)) · peak \(last.peak.map { Format.degrees($0, unit: unit) } ?? "unavailable")",
                         isOpen: isOpen(.receipt)
-                    ) { receipt(last) }
+                    ) {
+                        receipt(last)
+                        if monitor.sessions.previous == nil {
+                            UpdraftNote("Let the Mac settle, then record the same workload again to compare the two sessions.")
+                        }
+                    }
+                    if let previous = monitor.sessions.previous {
+                        UpdraftDisclosure(name: "Compare sessions", value: "Last two", isOpen: isOpen(.comparison)) {
+                            UpdraftSessionComparison(comparison: SessionComparison(previous: previous, latest: last))
+                        }
+                    }
                 }
             }
         }
@@ -275,6 +285,12 @@ struct UpdraftHeatBoard: View {
 
     private func receipt(_ session: ThermalSession) -> some View {
         VStack(alignment: .leading, spacing: 8) {
+            TextField("Workload (optional)", text: Binding(
+                get: { monitor.sessions.last?.workload ?? "" },
+                set: { monitor.labelLastSession($0) }
+            ))
+            .accessibilityLabel("Workload label for the latest session")
+            .help("A local label for comparison, such as Build with 4 jobs. Copied receipts omit it.")
             Text(session.receipt(unit: unit))
                 .font(.system(size: Updraft.TypeSize.label.rawValue, design: .monospaced))
                 .ink(.secondary)

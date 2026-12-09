@@ -4,10 +4,18 @@ struct ThermalSession: Codable, Equatable {
     let startedAt: Date
     var lastObservedAt: Date
     var endedAt: Date?
+    fileprivate(set) var workload: String?
     var interrupted = false
     var hasGaps = false
     var peak: Double?
     var peakSource: TemperatureSource?
+    struct StartContext: Codable, Equatable {
+        let temperature: Double?
+        let source: TemperatureSource?
+        let power: PowerSourceReading.State?
+        var consistentTemperature: Bool
+    }
+    private(set) var startContext: StartContext?
     var elapsedSeconds: TimeInterval?
     var observedSeconds: TimeInterval = 0
     var pressureSeconds: TimeInterval = 0
@@ -21,12 +29,19 @@ struct ThermalSession: Codable, Equatable {
     var duration: TimeInterval { elapsedSeconds ?? max(0, (endedAt ?? lastObservedAt).timeIntervalSince(startedAt)) }
 
     mutating func observe(at date: Date, celsius: Double?, pressure: ProcessInfo.ThermalState, watts: Double?,
-                          source: TemperatureSource? = nil, elapsed: TimeInterval? = nil,
+                          source: TemperatureSource? = nil, power: PowerSourceReading.State? = nil, elapsed: TimeInterval? = nil,
                           duration: TimeInterval? = nil, interrupted: Bool = false) {
         guard endedAt == nil else { return }
         let wallElapsed = date.timeIntervalSince(lastObservedAt)
         let elapsed = hasSample ? (elapsed ?? wallElapsed) : (duration ?? wallElapsed)
         guard elapsed >= 0 else { hasGaps = true; previousWatts = nil; previousPressure = false; hasSample = false; return }
+        let temperature = celsius.flatMap { $0.isFinite ? $0 : nil }
+        if startContext == nil {
+            startContext = StartContext(temperature: temperature, source: source, power: power,
+                                        consistentTemperature: temperature != nil && source != nil)
+        } else if temperature == nil || source != startContext?.source {
+            startContext?.consistentTemperature = false
+        }
         let pressured = pressure == .serious || pressure == .critical
         let watts = watts.flatMap { $0.isFinite && $0 > 0 && $0 < 500 ? $0 : nil }
         if hasSample && !interrupted && elapsed <= 30 {
@@ -37,8 +52,8 @@ struct ThermalSession: Codable, Equatable {
                 powerSeconds += elapsed
             }
         } else if interrupted || elapsed > 30 { hasGaps = true }
-        if let celsius, celsius.isFinite, peak.map({ celsius > $0 }) ?? true {
-            peak = celsius
+        if let temperature, peak.map({ temperature > $0 }) ?? true {
+            peak = temperature
             peakSource = source
         }
         elapsedSeconds = duration
@@ -68,6 +83,7 @@ struct ThermalSessions: Codable, Equatable {
     static let storageKey = "thermalSessions"
     private(set) var current: ThermalSession?
     private(set) var last: ThermalSession?
+    private(set) var previous: ThermalSession?
 
     mutating func start(at date: Date) {
         guard current == nil else { return }
@@ -75,23 +91,28 @@ struct ThermalSessions: Codable, Equatable {
     }
 
     mutating func observe(at date: Date, celsius: Double?, pressure: ProcessInfo.ThermalState, watts: Double?,
-                          source: TemperatureSource? = nil, elapsed: TimeInterval? = nil,
+                          source: TemperatureSource? = nil, power: PowerSourceReading.State? = nil, elapsed: TimeInterval? = nil,
                           duration: TimeInterval? = nil, interrupted: Bool = false) {
-        current?.observe(at: date, celsius: celsius, pressure: pressure, watts: watts, source: source,
+        current?.observe(at: date, celsius: celsius, pressure: pressure, watts: watts, source: source, power: power,
                          elapsed: elapsed, duration: duration, interrupted: interrupted)
+    }
+
+    mutating func labelLast(_ label: String) {
+        last?.workload = label.isEmpty ? nil : String(label.prefix(60))
     }
 
     mutating func finish(interrupted: Bool = false) {
         guard var session = current else { return }
         session.endedAt = session.lastObservedAt
         session.interrupted = interrupted
+        previous = last
         last = session
         current = nil
     }
 }
 
 extension ThermalSession {
-    static let help = "Start before a build or render and stop afterward for a local receipt. Measures the whole Mac and retains the latest completed session. Missing intervals are not estimated."
+    static let help = "Start before a build or render and stop afterward for a local receipt. Measures the whole Mac and keeps the last two receipts. Missing intervals are not estimated."
 
     /// Whether the receipt reached the clipboard.
     func copyReceipt(unit: TemperatureUnit) -> Bool {
