@@ -1,3 +1,4 @@
+import Accessibility
 import SwiftUI
 
 /// The parts of HEAT that open in place.
@@ -11,7 +12,7 @@ struct UpdraftHeatBoard: View {
     var visible = true
     var inspectCPU: () -> Void = {}
 
-    @State private var copied = false
+    @State private var copyFeedback: String?
     @Environment(\.temperatureUnit) private var unit
     @Environment(\.readingDate) private var now
     @Environment(\.sampleInterval) private var interval
@@ -39,7 +40,8 @@ struct UpdraftHeatBoard: View {
                 ramp: Updraft.heat,
                 position: { HeatLevel(celsius: $0).position },
                 span: 22,
-                range: { "\(Int(unit.value($0.lowerBound).rounded())) to \(Format.degrees($0.upperBound, unit: unit))" },
+                range: { "\(Int(unit.value($0.lowerBound).rounded())) to \(Format.temperature($0.upperBound, unit: unit))" },
+                sample: { Format.temperature($0, unit: unit) },
                 notice: notice,
                 retry: monitor.refresh
             )
@@ -48,16 +50,16 @@ struct UpdraftHeatBoard: View {
             running
             records.padding(.top, 10)
         }
-        .onChange(of: monitor.sessions.last) { _, _ in copied = false }
-        .onChange(of: unit) { _, _ in copied = false }
+        .onChange(of: monitor.sessions.last) { _, _ in copyFeedback = nil }
+        .onChange(of: unit) { _, _ in copyFeedback = nil }
     }
 
     // MARK: Reading
 
     private var reading: some View {
-        UpdraftReading(value: celsius.map { "\(Int(unit.value($0).rounded()))" }, unit: .degrees,
+        UpdraftReading(value: celsius.map { "\(Int(unit.value($0).rounded()))" }, unit: unit.title,
                        unitColor: Updraft.heat.rgb(at: level?.position ?? 0), stale: stale,
-                       name: caption, spoken: celsius.map { Format.degrees($0, unit: unit) })
+                       name: caption, spoken: celsius.map { Format.temperature($0, unit: unit) })
     }
 
     /// The four readings that explain the heat stand either side of the column, under the caption.
@@ -70,7 +72,7 @@ struct UpdraftHeatBoard: View {
             .calm(.leading)
             Spacer(minLength: 0)
             VStack(alignment: .trailing, spacing: 4) {
-                UpdraftStat(name: "Load", value: load.map(Format.percent))
+                UpdraftStat(name: "Total CPU", value: load.map(Format.percent))
                 UpdraftStat(name: "Pressure", value: batchCurrent ? monitor.thermalState.boardTitle.capitalized : nil,
                             ink: batchCurrent ? monitor.thermalState.updraftInk : .primary)
                     .help("Thermal pressure is macOS's assessment, not a temperature limit.")
@@ -78,13 +80,15 @@ struct UpdraftHeatBoard: View {
             .calm(.trailing)
         }
         .overlay(alignment: .top) {
-            Text(caption)
-                .font(Updraft.font(.caption, .medium))
-                .ink(.secondary)
-                .fixedSize()
-                .calm(.caption)
-                .frame(height: UpdraftStat.height)
-                .accessibilityHidden(true)
+            ViewThatFits(in: .horizontal) {
+                Text(caption).fixedSize()
+                Text(caption.replacingOccurrences(of: ", ", with: "\n")).multilineTextAlignment(.center)
+            }
+            .font(Updraft.font(.caption, .medium))
+            .ink(.secondary)
+            .calm(.caption)
+            .padding(.horizontal, 110)
+            .accessibilityHidden(true)
         }
     }
 
@@ -123,14 +127,14 @@ struct UpdraftHeatBoard: View {
     }
 
     private func row(_ name: String, _ value: String?) -> some View {
-        UpdraftRow(name: name, value: value ?? "--")
+        UpdraftRow(name: name, value: value ?? "–", valueInk: value == nil ? .tertiary : .primary)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(name), \(value ?? "unavailable")")
     }
 
     private var peak: some View {
         let peak = monitor.dailyPeak.flatMap { $0.isToday(at: now) ? $0 : nil }
-        let value = peak.map { ([Format.degrees($0.celsius, unit: unit), Format.clock($0.date)] + [$0.culprit].compactMap { $0 }).joined(separator: " · ") }
+        let value = peak.map { ([Format.temperature($0.celsius, unit: unit), Format.clock($0.date)] + [$0.culprit].compactMap { $0 }).joined(separator: " · ") }
         return row("Peak today", value)
             .help("Highest \(peak?.source?.title ?? "temperature") reading since midnight\(peak?.culprit.map { ", with \($0) using the most CPU around then" } ?? "").")
     }
@@ -141,12 +145,15 @@ struct UpdraftHeatBoard: View {
         let running = Updraft.RunningProcesses(monitor.processes, state: monitor.processState, activity: monitor.heatActivity, at: now)
         return VStack(alignment: .leading, spacing: 0) {
             UpdraftHeading(title: "Running now") {
+                if case .ranked = running { UpdraftCoreScale() }
                 Hover { hovering in
                     Button(action: inspectCPU) {
                         HStack(spacing: 5) {
                             Text("CPU").ink(hovering ? .primary : .secondary)
-                            Image(systemName: "chevron.right").font(.system(size: 8, weight: .semibold)).ink(.tertiary)
+                            Image(systemName: "chevron.right").font(Updraft.font(.micro, .semibold)).ink(.tertiary)
                         }
+                        .padding(.vertical, 4)
+                        .padding(.leading, 12)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -177,7 +184,7 @@ struct UpdraftHeatBoard: View {
     }
 
     private func processRow(_ process: ProcessLoad) -> some View {
-        let share = min(1, max(0, process.percent / 300))
+        let share = Updraft.processBar(process.percent)
         let percent = Int(process.percent.rounded())
         let bar = level.map { Updraft.heat.rgb(at: $0.position * (0.55 + 0.45 * min(1, process.percent / 150))) } ?? Updraft.unlit
         return UpdraftBarRow(name: process.name, value: "\(percent)%",
@@ -204,10 +211,11 @@ struct UpdraftHeatBoard: View {
 
     private var sensors: some View {
         let currentSensors = batchCurrent ? monitor.sensors : []
-        return UpdraftDisclosure(name: "All sensors", value: currentSensors.isEmpty ? "--" : "\(currentSensors.count)", isOpen: isOpen(.sensors)) {
+        let count = currentSensors.isEmpty ? (monitor.sensorBatchState == .loading ? "Reading" : "Unavailable") : "\(currentSensors.count)"
+        return UpdraftDisclosure(name: "All sensors", value: count, isOpen: isOpen(.sensors)) {
             ForEach(currentSensors, id: \.name) { sensor in
                 let level = HeatLevel(celsius: sensor.celsius.rounded())
-                let degrees = Format.degrees(sensor.celsius, unit: unit)
+                let degrees = Format.temperature(sensor.celsius, unit: unit)
                 UpdraftRow(name: sensor.title, value: sensor.isCPUDie ? "\(level.band.title.capitalized) · \(degrees)" : degrees,
                            valueInk: sensor.isCPUDie ? Updraft.Ink(rgb: Updraft.heat.rgb(at: level.position)) : .primary, detail: true)
                     .accessibilityElement(children: .ignore)
@@ -222,7 +230,7 @@ struct UpdraftHeatBoard: View {
     @ViewBuilder private var episodes: some View {
         let recorder = monitor.episodes
         if let episode = recorder.current ?? recorder.recent.first {
-            let peak = "peak \(episode.peak.map { Format.degrees($0, unit: unit) } ?? "unavailable")"
+            let peak = "peak \(episode.peak.map { Format.temperature($0, unit: unit) } ?? "unavailable")"
             let start = Format.clock(episode.startedAt)
             UpdraftDisclosure(
                 name: recorder.current == nil ? "Last heat" : "Heat now",
@@ -252,7 +260,7 @@ struct UpdraftHeatBoard: View {
                 if let last = monitor.sessions.last {
                     UpdraftDisclosure(
                         name: "Last session",
-                        value: "\(Updraft.duration(last.duration)) · peak \(last.peak.map { Format.degrees($0, unit: unit) } ?? "unavailable")",
+                        value: "\(Format.duration(last.duration)) · peak \(last.peak.map { Format.temperature($0, unit: unit) } ?? "unavailable")",
                         isOpen: isOpen(.receipt)
                     ) {
                         receipt(last)
@@ -296,16 +304,20 @@ struct UpdraftHeatBoard: View {
                 .ink(.secondary)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 12) {
-                Text("Copies measurements only, without process names.")
+            HStack(spacing: 8) {
+                Text(copyFeedback ?? "Omits process and workload names.")
                     .font(Updraft.font(.label))
-                    .ink(.tertiary)
+                    .ink(copyFeedback == nil ? .tertiary : .primary)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
-                UpdraftPill(title: copied ? "Copied" : "Copy", accessibilityName: "Copy the session receipt") {
-                    copied = session.copyReceipt(unit: unit)
+                UpdraftPill(title: "Copy receipt", accessibilityName: "Copy the session receipt") {
+                    let message = session.copyReceipt(unit: unit) ? "Receipt copied." : "Copy failed. Retry or select the text."
+                    copyFeedback = message
+                    AccessibilityNotification.Announcement(message).post()
                 }
             }
         }
+        .onDisappear { copyFeedback = nil }
         .padding(.leading, 14)
         .padding(.top, 4)
         .padding(.bottom, 6)
@@ -313,6 +325,8 @@ struct UpdraftHeatBoard: View {
 }
 
 extension Updraft {
+    static func processBar(_ percent: Double) -> Double { min(1, max(0, percent / 300)) }
+
     /// Whether a sample is recent enough to show as current. The popover's clock ticks once a second, so a new one can be a moment ahead of it.
     static func isCurrent(_ date: Date, at now: Date) -> Bool {
         HeatActivity.isFresh(date, at: max(now, min(date, now.addingTimeInterval(2))))

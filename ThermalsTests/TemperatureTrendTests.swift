@@ -51,7 +51,10 @@ struct MenuBarTrendTests {
         let view = MenuBarReading(item: .both, unit: .celsius, temperature: 72, load: 0.5, thermalState: .nominal, trend: .rising)
         #expect(view.parts.map(\.0) == ["72°", "↑", "50%"])
         #expect(view.parts[1].1 == view.parts[0].1)
-        #expect(view.accessibilityText.contains("CPU 72°, rising"))
+        #expect(view.accessibilityText.contains("CPU 72°C, rising"))
+        let fahrenheit = MenuBarReading(item: .temperature, unit: .fahrenheit, temperature: 72, load: nil, thermalState: .nominal)
+        #expect(fahrenheit.parts.map(\.0) == ["162°"])
+        #expect(fahrenheit.accessibilityText.contains("CPU 162°F"))
     }
 
     @Test func steadyLoadOnlyAndMissingTemperatureShowNoArrow() {

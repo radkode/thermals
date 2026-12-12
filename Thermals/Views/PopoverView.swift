@@ -93,7 +93,7 @@ struct PopoverView: View {
             board: Binding(get: { board }, set: { storedBoard = $0; showsSettings = false }),
             settingsOpen: settingsOpen,
             toggleSettings: { showsSettings.toggle() },
-            freshness: settingsOpen ? "⌘, Settings" : freshness,
+            freshness: freshness,
             retry: !settingsOpen && (held || companionsStale) ? (retryName, { Task { await monitor.refresh() } }) : nil,
             contentSpacing: settingsOpen ? 12 : 6,
             content: content
@@ -175,6 +175,7 @@ struct PopoverView: View {
             notificationFailed: notificationError,
             requestNotifications: {
                 Task {
+                    notificationError = false
                     do { _ = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert]) }
                     catch { notificationError = true }
                     await refreshPermissions()
@@ -195,7 +196,7 @@ struct PopoverView: View {
         launchStatus = SMAppService.mainApp.status
         let settings = await UNUserNotificationCenter.current().notificationSettings()
         notificationAccess = NotificationAccess(status: settings.authorizationStatus, alertsEnabled: settings.alertSetting == .enabled)
-        if notificationAccess == .allowed { notificationError = false }
+        if notificationAccess == .allowed || notificationAccess == .denied { notificationError = false }
     }
 
     private func updateSampling() {

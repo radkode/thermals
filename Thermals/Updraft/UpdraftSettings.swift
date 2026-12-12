@@ -21,6 +21,7 @@ struct SettingsModel {
 /// One row per setting, with its notes and their buttons underneath.
 struct UpdraftSettings: View {
     let model: SettingsModel
+    private var alertRule: String { Updraft.alertRule(unit: model.unit.wrappedValue) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -38,52 +39,55 @@ struct UpdraftSettings: View {
                     .help("The version and build of Thermals currently running.")
             }
             .frame(height: 30)
-            .padding(.bottom, 12)
+            .padding(.bottom, 8)
 
+            rule
             row("Menu bar") { UpdraftPicker(selection: model.menuBar, noun: "in menu bar") }
             row("Temperature") { UpdraftPicker(selection: model.unit, noun: "temperature unit") }
+            row("Update every") { UpdraftPicker(selection: model.rate, noun: "update interval") { $0.title.lowercased() } }
+
+            rule.padding(.vertical, 2)
             if let shortcut = model.shortcut {
                 row("Shortcut", keys: "⌃⌥") { UpdraftPicker(selection: shortcut.key, noun: "global shortcut key") }
                 if let error = shortcut.error {
                     note(error)
                 } else if shortcut.key.wrappedValue != .off {
-                    note("Control Option \(shortcut.key.wrappedValue.title) opens or closes Thermals from any app.")
+                    note("Control + Option + \(shortcut.key.wrappedValue.title) toggles Thermals from any app.")
                 }
             }
-            row("Update every") { UpdraftPicker(selection: model.rate, noun: "update interval") { $0.title.lowercased() } }
-            row("Heat alerts") { UpdraftPicker(selection: model.alerts, noun: "heat alerts") }
-                .help(Updraft.alertRule)
-            if model.alerts.wrappedValue == .on { alertNotes }
             row("Launch at login") { UpdraftPicker(selection: model.launch, noun: "launch at login") }
-            if model.launchIsPending {
-                note("Thermals will not launch at login until you allow it in Login Items.", action: loginItems)
+            if model.launchIsPending || model.launchFailed {
+                let failure = model.launchFailed ? "Couldn’t change launch at login. " : ""
+                let recovery = model.launchIsPending ? "Allow Thermals in Login Items to start it at login." : "Check Login Items and try again."
+                note(failure + recovery, action: loginItems)
             }
-            if model.launchFailed {
-                note("The login item could not be changed. Check Login Items, then try again.", action: loginItems)
-            }
-            rule
-            note("Temperature bands are reference ranges. CPU and app memory labels describe use, not overheating. OS pressure reports system strain.")
-                .padding(.top, 16)
-                .padding(.bottom, -10)
+
+            rule.padding(.vertical, 2)
+            row("Heat alerts") { UpdraftPicker(selection: model.alerts, noun: "heat alerts") }
+                .help(alertRule)
+            if model.alerts.wrappedValue == .on { alertNotes }
+
+            rule.padding(.bottom, 10)
+            note("Temperature bands are a guide. CPU and app memory show usage. macOS reports system strain as pressure.")
         }
     }
 
     @ViewBuilder private var alertNotes: some View {
-        note(Updraft.alertRule)
+        note(alertRule)
         switch model.notification {
         case .checking:
             note("Checking notification permission.")
         case .notRequested:
-            note("Thermals needs permission to notify you. Without it, macOS asks at the first alert.",
+            note("Allow notifications now or macOS will ask at the first alert.",
                  action: ("Allow", "Allow heat alert notifications", model.requestNotifications))
+            if model.notificationFailed {
+                note("Couldn’t request permission. Try again or open System Settings > Notifications > Thermals.")
+            }
         case .allowed:
-            note("Names the busiest process. Focus can still silence it.")
+            note("Alerts name the busiest process. Focus can silence them.")
         case .denied:
-            note("Notifications are turned off for Thermals.",
-                 action: ("Open Settings", "Open macOS notification settings", { NotificationAccess.openSettings() }))
-        }
-        if model.notificationFailed {
-            note("Permission could not be requested. Open System Settings, Notifications, Thermals.")
+            note("Notifications are off for Thermals.",
+                 action: ("Open Notifications", "Open macOS notification settings", { NotificationAccess.openSettings() }))
         }
     }
 
@@ -96,26 +100,24 @@ struct UpdraftSettings: View {
     private func row(_ name: String, keys: String? = nil, @ViewBuilder control: () -> some View) -> some View {
         HStack(spacing: 8) {
             Text(name).font(Updraft.font(.body, .medium)).ink(.primary)
-            if let keys { Text(keys).font(Updraft.font(.body)).ink(.tertiary).accessibilityHidden(true) }
+            if let keys { Text(keys).font(Updraft.font(.body)).ink(.tertiary).accessibilityLabel("Control and Option") }
             Spacer(minLength: 0)
             control()
         }
         .frame(height: 40)
-        .overlay(alignment: .top) { rule }
     }
 
     private func note(_ text: String, action: (title: String, name: String, run: () -> Void)? = nil) -> some View {
         HStack(spacing: 12) {
             Text(text)
                 .font(Updraft.font(.caption))
-                .ink(.tertiary)
+                .ink(action == nil ? .tertiary : .secondary)
                 .lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let action { UpdraftPill(title: action.title, accessibilityName: action.name, action: action.run) }
         }
-        .padding(.top, -4)
-        .padding(.bottom, 10)
+        .padding(.bottom, 6)
     }
 }
 
@@ -135,19 +137,20 @@ struct UpdraftPicker<Option: PickerOption>: View {
                             .font(Updraft.font(.caption, .semibold))
                             .ink(selected ? .onFill : hovering ? .primary : .secondary)
                             .fixedSize()
-                            .padding(.horizontal, 10)
                             .padding(.vertical, 4)
-                            .frame(minWidth: 40)
-                            .background(selected ? Updraft.Ink.primary.color : .clear, in: RoundedRectangle(cornerRadius: 6))
+                            .frame(maxWidth: .infinity)
+                            .background(selected ? Updraft.Ink.primary.color : hovering ? Updraft.Ink.pressed.color : .clear,
+                                        in: RoundedRectangle(cornerRadius: 6))
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("\(option.title.capitalized) \(noun)")
+                    .accessibilityLabel("\(title(option)) \(noun)")
                     .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
         }
         .padding(2)
+        .frame(width: 170)
         .background(Updraft.Ink.track.color, in: RoundedRectangle(cornerRadius: 8))
     }
 }
@@ -167,5 +170,10 @@ struct UpdraftUpdateRow: View {
 }
 
 extension Updraft {
-    static let alertRule = "Alerts after 30 seconds at 85°C or serious thermal pressure, at most once per episode and ten minutes apart."
+    static func alertRule(unit: TemperatureUnit) -> String {
+        let threshold = Format.temperature(HeatAlertTrigger.thresholdCelsius, unit: unit)
+        let seconds = Int(HeatAlertTrigger.sustain)
+        let minutes = Int(HeatAlertTrigger.cooldown / 60)
+        return "After \(seconds) s at \(threshold) or higher, or under serious or critical pressure. Once per episode, at least \(minutes) min apart."
+    }
 }

@@ -16,7 +16,7 @@ struct UpdraftRAMBoard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            UpdraftReading(value: memory.map { Format.gigabytes($0.used) }, unit: .text("GB"),
+            UpdraftReading(value: memory.map { Format.gigabytes($0.used) }, unit: "GB",
                            unitColor: Updraft.waterReading, stale: stale, name: caption,
                            spoken: memory.map { "\(Format.gigabytes($0.used)) of \(Format.gigabytes($0.total)) gigabytes" },
                            // A stale reading drains of color, the water's tint included.
@@ -33,6 +33,7 @@ struct UpdraftRAMBoard: View {
                 // The spec's 5 of 36 GB.
                 span: 5 / 36 * 100,
                 range: { Updraft.memoryRange($0, total: memory?.total) },
+                sample: { Updraft.memoryAmount($0, total: memory?.total) },
                 notice: notice,
                 retry: monitor.refresh
             )
@@ -46,8 +47,9 @@ struct UpdraftRAMBoard: View {
         HStack(alignment: .top, spacing: 0) {
             VStack(alignment: .leading, spacing: 4) {
                 title(caption).accessibilityHidden(true)
-                title(currentMemory.map { "\(Int($0.usedPercent.rounded()))% of \(Updraft.installed($0.total)) GB" }
-                      ?? memory.map { "\(Updraft.installed($0.total)) GB installed" } ?? "-- of installed")
+                if let memory {
+                    title(stale ? "\(Updraft.installed(memory.total)) GB installed" : "\(Int(memory.usedPercent.rounded()))% of \(Updraft.installed(memory.total)) GB")
+                }
             }
             .calm(.leading)
             Spacer(minLength: 0)
@@ -85,9 +87,9 @@ struct UpdraftRAMBoard: View {
             ("Cached", memory?.cached, false), ("Free", memory?.free, false),
         ]
         return VStack(alignment: .leading, spacing: 0) {
-            UpdraftHeading(title: "Memory")
+            UpdraftHeading(title: "Memory breakdown")
             ForEach(parts, id: \.name) { part in
-                UpdraftRow(name: part.name, value: part.bytes.map { "\(Format.gigabytes($0)) GB" } ?? "--",
+                UpdraftRow(name: part.name, value: part.bytes.map { "\(Format.gigabytes($0)) GB" } ?? "–",
                            nameInk: part.used ? .secondary : .tertiary, valueInk: part.used ? .primary : .tertiary)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Updraft.memoryPartLabel(part.name, bytes: part.bytes, total: memory?.total))
@@ -101,7 +103,11 @@ struct UpdraftRAMBoard: View {
     private var apps: some View {
         let apps = Updraft.RunningApps(monitor.appMemory, state: monitor.appMemoryState, at: now)
         return VStack(alignment: .leading, spacing: 0) {
-            UpdraftHeading(title: "Apps")
+            UpdraftHeading(title: "Apps") {
+                if case .ranked = apps {
+                    Text("By memory footprint").font(Updraft.font(.label)).ink(.secondary).calm(.values)
+                }
+            }
             VStack(spacing: 0) {
                 switch apps {
                 case let .ranked(apps):
@@ -160,10 +166,13 @@ extension Updraft {
     static func installed(_ bytes: UInt64) -> String { "\(Int((Double(bytes) / 1_073_741_824).rounded()))" }
 
     /// History is kept as a percentage of installed memory and shown in gigabytes.
+    static func memoryAmount(_ percent: Double, total: UInt64?, withUnit: Bool = true) -> String {
+        guard let total else { return "\(Int(percent.rounded()))" + (withUnit ? "%" : "") }
+        return Format.gigabytes(UInt64(max(0, percent) / 100 * Double(total))) + (withUnit ? " GB" : "")
+    }
+
     static func memoryRange(_ percent: ClosedRange<Double>, total: UInt64?) -> String {
-        guard let total else { return "\(Int(percent.lowerBound.rounded())) to \(Int(percent.upperBound.rounded()))%" }
-        func gigabytes(_ percent: Double) -> String { Format.gigabytes(UInt64(max(0, percent) / 100 * Double(total))) }
-        return "\(gigabytes(percent.lowerBound)) to \(gigabytes(percent.upperBound)) GB"
+        "\(memoryAmount(percent.lowerBound, total: total, withUnit: false)) to \(memoryAmount(percent.upperBound, total: total))"
     }
 
     static func memoryCaption(_ state: ReadingState, at now: Date, interval: TimeInterval) -> String {

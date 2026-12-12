@@ -18,7 +18,7 @@ struct UpdraftCPUBoard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            UpdraftReading(value: load.map { "\(Int(($0 * 100).rounded()))" }, unit: .text("%"),
+            UpdraftReading(value: load.map { "\(Int(($0 * 100).rounded()))" }, unit: "%",
                            unitColor: Updraft.volt.rgb(at: load ?? 0), stale: stale,
                            name: caption, spoken: load.map(Format.percent))
                 .overlay(alignment: .bottom) {
@@ -37,6 +37,7 @@ struct UpdraftCPUBoard: View {
                 position: { $0 / 100 },
                 span: 30,
                 range: { "\(Int($0.lowerBound.rounded())) to \(Int($0.upperBound.rounded()))%" },
+                sample: { "\(Int($0.rounded()))%" },
                 notice: notice,
                 retry: monitor.refresh
             )
@@ -49,13 +50,13 @@ struct UpdraftCPUBoard: View {
         HStack(alignment: .top, spacing: 0) {
             VStack(alignment: .leading, spacing: 4) {
                 title(caption).accessibilityHidden(true)
-                UpdraftStat(name: monitor.selectedTemperature?.source.title ?? "CPU die", value: celsius.map { Format.degrees($0, unit: unit) },
+                UpdraftStat(name: monitor.selectedTemperature?.source.title ?? "CPU die", value: celsius.map { Format.temperature($0, unit: unit) },
                             ink: celsius.map { Updraft.Ink(rgb: Updraft.heat.rgb(at: HeatLevel(celsius: $0.rounded()).position)) } ?? .primary)
             }
             .calm(.leading)
             Spacer(minLength: 0)
             VStack(alignment: .trailing, spacing: 4) {
-                title(monitor.coreLoads.isEmpty ? "-- cores" : "\(monitor.coreLoads.count) cores")
+                title(monitor.coreLoads.isEmpty ? "All cores" : "Across \(monitor.coreLoads.count) cores")
                 UpdraftStat(name: "Pressure", value: batchCurrent ? monitor.thermalState.boardTitle.capitalized : nil,
                             ink: batchCurrent ? monitor.thermalState.updraftInk : .primary)
                     .help("Thermal pressure is macOS's assessment, not a temperature limit.")
@@ -84,7 +85,9 @@ struct UpdraftCPUBoard: View {
         let running = Updraft.RunningProcesses(monitor.processes, state: monitor.processState, activity: monitor.heatActivity, at: now)
         let hidden = stale || load == nil ? nil : Updraft.unmeasured(monitor.hiddenLoad, state: monitor.processState, at: now)
         return VStack(alignment: .leading, spacing: 0) {
-            UpdraftHeading(title: "Running now")
+            UpdraftHeading(title: "Running now") {
+                if case .ranked = running { UpdraftCoreScale() }
+            }
             // Room for every row, so the popover keeps its height while the first sample is taken.
             VStack(spacing: 0) {
                 switch running {
@@ -94,9 +97,9 @@ struct UpdraftCPUBoard: View {
                     UpdraftRow(name: message, value: "", nameInk: .tertiary)
                 }
             }
-            .frame(height: UpdraftRow<EmptyView>.height * CGFloat(Updraft.RunningProcesses.limit), alignment: .top)
+            .frame(height: UpdraftBarRow.height * CGFloat(Updraft.RunningProcesses.limit), alignment: .top)
             .animation(reduceMotion ? nil : Updraft.settle, value: running)
-            UpdraftRow(name: "Unmeasured, est.", value: hidden.map { "\($0)%" } ?? "--", nameInk: .tertiary, valueInk: .tertiary)
+            UpdraftRow(name: "Unmeasured, est.", value: hidden.map { "\($0)%" } ?? "–", nameInk: .tertiary, valueInk: .tertiary)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Estimated unmeasured CPU work, percent of one core, derived from total load, \(hidden.map { "\($0) percent CPU" } ?? "unavailable")")
         }
@@ -107,10 +110,22 @@ struct UpdraftCPUBoard: View {
         let percent = Int(process.percent.rounded())
         // A quarter of the whole machine is full charge.
         let share = process.percent / Double(max(1, monitor.coreLoads.count) * 25)
-        return UpdraftRow(name: process.name, value: "\(percent)%", valueInk: Updraft.Ink(rgb: Updraft.volt.rgb(at: share)))
-            .contentTransition(.identity)
+        let color = Updraft.volt.rgb(at: share)
+        return UpdraftBarRow(name: process.name, value: "\(percent)%", valueInk: Updraft.Ink(rgb: color),
+                             length: Updraft.processBar(process.percent), bar: color, weight: 0)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(process.name), \(percent) percent of one CPU core")
+            .help("\(process.name) uses \(percent)% of one CPU core.")
+    }
+}
+
+struct UpdraftCoreScale: View {
+    var body: some View {
+        Text("100% = one core")
+            .font(Updraft.font(.label))
+            .ink(.secondary)
+            .calm(.values)
+            .accessibilityLabel("100 percent represents one CPU core")
     }
 }
 

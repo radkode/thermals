@@ -7,13 +7,14 @@ import Testing
 extension UpdraftTests {
     /// Settings inside the shell, with every row, note and button that can show together.
     private func settings(shortcut: ShortcutKey = .t, error: String? = nil, alerts: HeatAlertsSetting = .on,
-                          access: NotificationAccess = .allowed, failures: Bool = false, updating: Bool = false) -> some View {
+                          access: NotificationAccess = .allowed, requestFailed: Bool = false,
+                          failures: Bool = false, updating: Bool = false) -> some View {
         let model = SettingsModel(
             version: "0.6.0", build: "13", menuBar: .constant(.both), unit: .constant(.fahrenheit),
             shortcut: (.constant(shortcut), error), rate: .constant(.ten), alerts: .constant(alerts),
-            notification: access, notificationFailed: failures, requestNotifications: {},
+            notification: access, notificationFailed: requestFailed || failures, requestNotifications: {},
             launch: .constant(.on), launchIsPending: failures, launchFailed: failures)
-        return UpdraftShell(board: .constant(.heat), settingsOpen: true, toggleSettings: {}, freshness: "⌘, Settings") {
+        return UpdraftShell(board: .constant(.heat), settingsOpen: true, toggleSettings: {}, freshness: "") {
             UpdraftSettings(model: model)
         } updateRow: {
             if updating { UpdraftUpdateRow(version: "0.6.0") {} }
@@ -27,9 +28,9 @@ extension UpdraftTests {
 
     @Test func settingsTextKeepsContrastInEveryState() throws {
         let failed = "Control + Option + T could not be registered (-9878). Choose another key or turn it off."
-        // The shell has seven texts; Settings adds its title, version, rows, options and notes.
         try auditContrast("settings-allowed", settings(), display: 0, atLeast: 25)
         try auditContrast("settings-ask", settings(access: .notRequested), display: 0, atLeast: 25)
+        try auditContrast("settings-retry", settings(access: .notRequested, requestFailed: true), display: 0, atLeast: 25)
         try auditContrast("settings-denied", settings(access: .denied), display: 0, atLeast: 25)
         try auditContrast("settings-checking", settings(access: .checking), display: 0, atLeast: 25)
         try auditContrast("settings-off", settings(shortcut: .off, alerts: .off), display: 0, atLeast: 25)
@@ -40,12 +41,47 @@ extension UpdraftTests {
         try auditContrast("settings-popover", popover, display: 0, atLeast: 25)
     }
 
+    @Test func declinedPermissionSupersedesAnEarlierRequestFailure() async throws {
+        let waiting = try render(settings(access: .notRequested))
+        let failed = try render(settings(access: .notRequested, requestFailed: true))
+        #expect(failed.pixelsHigh > waiting.pixelsHigh)
+        let declined = try await settled(settings(access: .denied))
+        let declinedAfterFailure = try await settled(settings(access: .denied, requestFailed: true))
+        #expect(try bytes(declinedAfterFailure) == bytes(declined))
+    }
+
     @Test func settingsFitsALaptopWithEveryNoteShowing() throws {
         let failed = "Control + Option + T could not be registered (-9878). Choose another key or turn it off."
         for access in [NotificationAccess.notRequested, .denied] {
             let tallest = try render(settings(error: failed, access: access, failures: true, updating: true))
             #expect(tallest.pixelsHigh <= 736 * 2, "\(access): Settings needs \(tallest.pixelsHigh / 2) points")
         }
+    }
+
+    @Test func alertRuleUsesSelectedTemperatureUnit() {
+        let celsius = Updraft.alertRule(unit: .celsius)
+        let fahrenheit = Updraft.alertRule(unit: .fahrenheit)
+        #expect(celsius.contains("85°C"))
+        #expect(fahrenheit.contains("185°F"))
+        #expect(fahrenheit == celsius.replacingOccurrences(of: "85°C", with: "185°F"))
+    }
+
+    @Test func settingsOptionsStayAlignedAcrossRows() throws {
+        func centers(_ option: some PickerOption) throws -> [CGFloat] {
+            let audit = InkAudit()
+            let picker = UpdraftPicker(selection: .constant(option), noun: "")
+            _ = try render(picker.fieldBackground(.none).environment(\.inkAudit, audit))
+            return audit.samples.map { $0.frame.midX.rounded() }.sorted()
+        }
+        let three = try centers(MenuBarItem.temperature)
+        let two = try centers(TemperatureUnit.fahrenheit)
+        try #require(three.count == 3 && two.count == 2)
+        #expect(abs((three[1] - three[0]) - (three[2] - three[1])) <= 1)
+        #expect(abs((two[0] + two[1]) / 2 - three[1]) <= 1)
+        #expect(try centers(SampleRate.six) == three)
+        #expect(try centers(ShortcutKey.off) == three)
+        #expect(try centers(HeatAlertsSetting.on) == two)
+        #expect(try centers(LaunchAtLogin.off) == two)
     }
 
     @Test func eachOptionHasItsOwnWords() {

@@ -12,6 +12,30 @@ Accepted by the owner on 2026-11-29. Tracked in [#90](https://github.com/radkode
 | --- | --- | --- |
 | ![HEAT at 38 degrees](./img/heat-cool.png) | ![HEAT with a stale reading](./img/heat-stale.png) | ![Settings with notifications denied](./img/settings.png) |
 
+## Native UI review, 2026-12-11
+
+The [review in #138](https://github.com/radkode/thermals/issues/138) started from the macOS app at `b11ffa8`. The images above show the prototype. These are native renders from the updated app with the same synthetic workload across the three boards.
+
+| Heat | CPU | Memory |
+| --- | --- | --- |
+| ![Heat at 93°C with serious pressure](./img/native-heat.png) | ![CPU at 96% across 12 cores](./img/native-cpu.png) | ![Memory at 14.9 GB with critical pressure](./img/native-memory.png) |
+
+### Reading the boards
+
+- **The second glance was the hard one.** A developer checking a build could see 96% load and 298% for Xcode. The explanation required a hover. Both process lists now give the scale in the heading and use the same bar lengths. Xcode is using nearly three cores. The headline covers all twelve. An estimate stays separate from measured processes.
+- **Color and quantity answer different questions.** A quiet plume was hard to see at ordinary temperatures. It now has more light at the low end. The CPU branches keep violet around the bright discharge as load rises. Memory keeps its blue waterline and independent pressure reading. The selected tab gets an underline so hover and selection remain distinct.
+- **A spike needs a time and a value.** The chart labels its observed range. A pointer stays at a position as the plot advances. Arrow keys and accessibility adjustments stay with a sample by timestamp. Each point carries its original sensor source. The hit test follows continuous runs, with a 3pt allowance at the ends for the dots. It never interpolates a measurement. Empty charts show the explanation without time labels.
+
+### Settings and sessions
+
+The gear, Back to readings and Escape return to the selected board. [Settings](./img/native-settings.png) groups the reading preferences, shortcut and login behavior, then alerts. The threshold follows the chosen unit. A declined notification request replaces any earlier request failure.
+
+The [session comparison](./img/native-comparison.png) gives spare width to the metric column so the numbers line up even with a persistent scrollbar. Copy receipt reports success or offers a retry. The local workload label stays private.
+
+### Regression checks
+
+Use the [snapshot command](../../README.md#design-snapshots). The three images here are the hot fixtures at 400px wide. Check the 344pt content proposal as well as the full panel. The contrast suite measures the field under the large reading and unit, including the edge around them. The native hosting tests exercise arrow keys and receipt editing. Offscreen rendering cannot show the native workload text field, and the test host did not expose the chart to accessibility queries. Live VoiceOver verification is tracked in [#139](https://github.com/radkode/thermals/issues/139).
+
 ## The idea
 
 Each board shows its reading as the physical thing it is. A near-black field carries one luminous figure that climbs from what causes the reading to the reading itself. Type is SF, set straight on the field, with no cards.
@@ -53,7 +77,7 @@ Everything lives in `Thermals/Updraft/`:
 | `UpdraftRAMBoard.swift` | RAM. The tank, captions and app rows are pure functions on `Updraft`, tested in `UpdraftRAMTests`. |
 | `UpdraftReading.swift` | The large number with its unit and how it looks in water, the small readings beside it, and section headings. |
 | `UpdraftSettings.swift` | Settings, its segmented control and the update row. `PopoverView` builds the `SettingsModel` it shows. |
-| `UpdraftHistory.swift` | The three-minute chart for any board: pass a ramp, a value's position on it and the least range to show. `HistoryTrace` places readings by time and splits the line where they are missing. |
+| `UpdraftHistory.swift` | Three-minute charts, sample inspection and empty states. `HistoryTrace` maps each point to its original reading and splits the line at gaps and source changes. |
 | `UpdraftRows.swift` | Rows, rows with a bar, disclosures, notes and the outlined button. |
 
 Rules for changing it:
