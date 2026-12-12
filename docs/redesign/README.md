@@ -30,7 +30,9 @@ The [review in #138](https://github.com/radkode/thermals/issues/138) started fro
 
 The gear, Back to readings and Escape return to the selected board. [Settings](./img/native-settings.png) groups the reading preferences, shortcut and login behavior, then alerts. The threshold follows the chosen unit. [Fahrenheit Settings](./img/native-settings-fahrenheit.png) explains why 184°F can qualify when the trigger rounds Celsius first. A declined notification request replaces any earlier request failure.
 
-The [session comparison](./img/native-comparison.png) leads with elapsed time and time under pressure. Opening it reserves one process row instead of five. This saves 100pt and keeps the comparison still as process samples arrive. The scrolling copy brings it into view once on opening. Both the process and memory bars scale to the space left between the two fixed columns. Copy receipt reports success or offers a retry. The local workload label stays private.
+[Session history](./img/native-session-history.png) replaces Last session after a second recording. Open a row for its receipt. [Compare with latest](./img/native-saved-comparison.png) pairs that earlier run with the most recent one. The separate Compare sessions shortcut always uses the last two. History and comparison share the same space, so opening one closes the other. Keep navigation in `PopoverView` so swapping to the scrolling layout preserves the selected run. The list and comparison examples use synthetic workloads. The saved comparison image comes from a native hosting window at the 344pt content width.
+
+The [session comparison](./img/native-comparison.png) leads with elapsed time and time under pressure. Opening either history or comparison reserves one process row instead of five. This saves 100pt and keeps the comparison still as process samples arrive. The scrolling copy brings it into view once on opening. Both the process and memory bars scale to the space left between the two fixed columns. Copy receipt reports success or offers a retry. The local workload label stays private.
 
 ### Regression checks
 
@@ -78,6 +80,8 @@ Everything lives in `Thermals/Updraft/`:
 | `UpdraftReading.swift` | The large number with its unit and how it looks in water, the small readings beside it, and section headings. |
 | `UpdraftSettings.swift` | Settings, its segmented control and the update row. `PopoverView` builds the `SettingsModel` it shows. |
 | `UpdraftHistory.swift` | Three-minute charts, sample inspection and empty states. `HistoryTrace` maps each point to its original reading and splits the line at gaps and source changes. |
+| `UpdraftSessionHistory.swift` | Saved runs, receipt editing, copy and deletion confirmation. |
+| `UpdraftSessionComparison.swift` | Both the last-two shortcut and an earlier run compared with the latest. |
 | `UpdraftRows.swift` | Rows, rows with a bar, disclosures, notes and the outlined button. |
 
 Rules for changing it:

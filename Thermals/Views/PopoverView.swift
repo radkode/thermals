@@ -29,6 +29,7 @@ struct PopoverView: View {
     @State private var showsSettings = false
     /// Kept here because `ViewThatFits` swaps the board for a scrolling copy when an open section overflows.
     @State private var openSections: Set<HeatSection> = []
+    @State private var historyPage = SessionHistoryPage.list
     @State private var notificationAccess = NotificationAccess.checking
     @State private var notificationError = false
     @State private var screenHeight: CGFloat = 800
@@ -44,8 +45,9 @@ struct PopoverView: View {
         preview ? .constant(previewOpen) : $openSections
     }
 
-    private var comparing: Bool {
-        board == .heat && !settingsOpen && heatSections.wrappedValue.showsComparison(for: monitor.sessions)
+    private var sessionSection: HeatSection? {
+        guard board == .heat, !settingsOpen else { return nil }
+        return heatSections.wrappedValue.sessionSection(for: monitor.sessions)
     }
 
     var body: some View {
@@ -72,6 +74,11 @@ struct PopoverView: View {
         }
         .onAppear { updateSampling() }
         .onChange(of: board) { _, _ in updateSampling() }
+        .onChange(of: monitor.sessions.last?.id) { _, id in
+            historyPage = .list
+            if id == nil { openSections.remove(.receipt) }
+            if monitor.sessions.previous == nil { openSections.remove(.comparison) }
+        }
         .onChange(of: showsSettings) { _, _ in updateSampling() }
         .onChange(of: panelIsVisible) { _, _ in updateSampling() }
         .onDisappear { sample(nil) }
@@ -149,8 +156,11 @@ struct PopoverView: View {
                     ScrollView(.vertical) {
                         content.padding(.horizontal, bleed).frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .onChange(of: comparing, initial: true) { _, comparing in
-                        if comparing { reader.scrollTo(HeatSection.comparison, anchor: .top) }
+                    .onChange(of: sessionSection, initial: true) { _, section in
+                        if let section { reader.scrollTo(section, anchor: .top) }
+                    }
+                    .onChange(of: historyPage) { _, _ in
+                        if sessionSection == .receipt { reader.scrollTo(HeatSection.receipt, anchor: .top) }
                     }
                 }
                 .id("\(board.rawValue)-\(settingsOpen)")
@@ -165,7 +175,8 @@ struct PopoverView: View {
         } else {
             switch board {
             case .heat:
-                UpdraftHeatBoard(monitor: monitor, open: heatSections, visible: panelIsVisible) { storedBoard = .cpu }
+                UpdraftHeatBoard(monitor: monitor, open: heatSections, visible: panelIsVisible,
+                                 historyPage: $historyPage) { storedBoard = .cpu }
             case .cpu: UpdraftCPUBoard(monitor: monitor)
             case .ram: UpdraftRAMBoard(monitor: monitor)
             }

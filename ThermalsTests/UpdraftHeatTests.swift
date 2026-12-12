@@ -30,6 +30,7 @@ extension UpdraftTests {
             HeatState(name: "nothing", monitor: PreviewMonitors.noSensors(), hasReading: false),
             HeatState(name: "recording", monitor: PreviewMonitors.burning(recording: true)),
             HeatState(name: "comparison", monitor: PreviewMonitors.sessionReceipt(comparison: true), open: [.comparison], height: 2000),
+            HeatState(name: "session-history", monitor: PreviewMonitors.sessionReceipt(history: true), open: [.receipt], height: 2000),
             HeatState(name: "open", monitor: PreviewMonitors.burning(), open: [.sensors, .episodes, .receipt], height: 2000),
             HeatState(name: "update", monitor: PreviewMonitors.burning(), updater: Updater(previewing: "0.6.0")),
             HeatState(name: "critical", monitor: PreviewMonitors.lowTemperatureCritical()),

@@ -74,12 +74,41 @@ struct MonitorSamplingTests {
         let date = await source.lastDate
         #expect(last.peak == temperature)
         #expect(last.endedAt == date)
-        monitor.labelLastSession("8 jobs")
+        monitor.labelSession(id: last.id, "8 jobs")
         let restarted = Monitor(defaults: defaults, collect: { await source.read() })
         #expect(restarted.sessions.last?.workload == "8 jobs")
         let data = try #require(defaults.data(forKey: ThermalSessions.storageKey))
         let saved = try JSONDecoder().decode(ThermalSessions.self, from: data)
         #expect(saved == monitor.sessions)
+    }
+
+    @Test func relaunchRecoversOnceAndPersistsHistoryEdits() throws {
+        let name = "Thermals.SamplingTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let fields = """
+        "startedAt":0,"lastObservedAt":10,"interrupted":false,"hasGaps":false,"observedSeconds":10,
+        "pressureSeconds":0,"energyWh":0,"powerSeconds":0,"previousPressure":false,"hasSample":true
+        """
+        let legacy = """
+        {"current":{\(fields)},"last":{\(fields),"endedAt":10},"previous":{\(fields),"endedAt":10}}
+        """
+        defaults.set(Data(legacy.utf8), forKey: ThermalSessions.storageKey)
+        let source = SessionSensors()
+        func launch() -> Monitor { Monitor(defaults: defaults, collect: { await source.read() }) }
+        let monitor = launch()
+        let runs = monitor.sessions.history
+        try #require(runs.count == 3)
+        #expect(runs.map(\.interrupted) == [true, false, false])
+        #expect(Set(runs.map(\.id)).count == 3)
+        #expect(launch().sessions == monitor.sessions)
+        monitor.labelSession(id: runs[2].id, "Private build")
+        let edited = launch()
+        let oldest = try #require(edited.sessions.history.last)
+        #expect(oldest.id == runs[2].id && oldest.workload == "Private build")
+        #expect(!oldest.receipt(unit: .celsius).contains("Private build"))
+        edited.removeSession(id: runs[1].id)
+        #expect(launch().sessions.history == [runs[0], oldest])
     }
 
     @Test func sleepRejectsTheInFlightCollectionAndWakeRefreshes() async {

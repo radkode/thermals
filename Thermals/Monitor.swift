@@ -393,8 +393,13 @@ final class Monitor {
         saveSessions()
     }
 
-    func labelLastSession(_ label: String) {
-        sessions.labelLast(label)
+    func labelSession(id: UUID, _ label: String) {
+        sessions.label(id: id, label)
+        if tracksPeak { saveSessions() }
+    }
+
+    func removeSession(id: UUID) {
+        sessions.remove(id: id)
         if tracksPeak { saveSessions() }
     }
 

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct UpdraftSessionComparison: View {
     let comparison: SessionComparison
+    var earlierTitle = "Previous"
     @Environment(\.temperatureUnit) private var unit
 
     var body: some View {
@@ -16,7 +17,7 @@ struct UpdraftSessionComparison: View {
             Grid(alignment: .trailing, horizontalSpacing: 14, verticalSpacing: 7) {
                 GridRow {
                     Color.clear.gridCellUnsizedAxes(.vertical)
-                    Text("Previous")
+                    Text(earlierTitle)
                     Text("Latest")
                     Text("Change")
                 }
@@ -36,12 +37,12 @@ struct UpdraftSessionComparison: View {
                         Text(change ?? "n/a").fontWeight(.semibold).ink(change == nil ? .tertiary : .primary)
                     }
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("\(metric.rawValue), previous \(before), latest \(after), change \(change ?? "unavailable")")
+                    .accessibilityLabel("\(metric.rawValue), \(earlierTitle) \(before), latest \(after), change \(change ?? "unavailable")")
                 }
             }
             .font(Updraft.font(.caption))
 
-            context("Previous", comparison.previous)
+            context(earlierTitle, comparison.previous)
             context("Latest", comparison.latest)
             ForEach(limitations.filter { $0 != summary }, id: \.self) { note in
                 Text(note).ink(.secondary)

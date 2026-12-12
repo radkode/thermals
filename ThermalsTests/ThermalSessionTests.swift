@@ -104,7 +104,7 @@ extension ThermalSessionTests {
         return run
     }
 
-    @Test func upgradesOldReceiptsAndKeepsOnlyTheTwoMostRecent() throws {
+    @Test func upgradesOldReceiptsAndKeepsTheirIdentityAcrossRelaunch() throws {
         let receipt = """
         {"last":{"startedAt":0,"lastObservedAt":10,"endedAt":10,"interrupted":false,"hasGaps":false,
         "peak":60,"peakSource":"die","observedSeconds":10,"pressureSeconds":0,"energyWh":0,
@@ -128,7 +128,52 @@ extension ThermalSessionTests {
         sessions.finish()
         #expect(sessions.previous == first && sessions.last?.interrupted == true)
         #expect(sessions.previous?.workload == "4 jobs")
+        #expect(sessions.history.count == 3 && sessions.history.last == legacy)
         #expect(!first.receipt(unit: .celsius).contains("4 jobs"))
+    }
+
+    @Test func historyKeepsTenFinishedRunsInCompletionOrderAcrossClockChanges() throws {
+        var sessions = ThermalSessions()
+        for number in 1...12 {
+            sessions.start(at: start.addingTimeInterval(-Double(number / 2)))
+            sessions.finish()
+            sessions.labelLast("Run \(number)")
+        }
+        let expected = (3...12).reversed().map { "Run \($0)" }
+        #expect(sessions.history.compactMap(\.workload) == expected)
+        #expect(Set(sessions.history.map(\.id)).count == 10)
+        let before = sessions.history
+        sessions.start(at: start)
+        #expect(sessions.history == before)
+        let data = try JSONEncoder().encode(sessions)
+        var restored = try JSONDecoder().decode(ThermalSessions.self, from: data)
+        #expect(restored == sessions)
+        restored.finish(interrupted: true)
+        #expect(restored.history.dropFirst().elementsEqual(before.prefix(9)))
+        #expect(restored.last?.id == sessions.current?.id && restored.last?.interrupted == true)
+    }
+
+    @Test func historyEditsOnlyTheSelectedRunWithIdenticalDates() throws {
+        var sessions = ThermalSessions()
+        for _ in 0..<3 {
+            sessions.start(at: start)
+            sessions.finish()
+        }
+        let latest = try #require(sessions.last)
+        let previous = try #require(sessions.previous)
+        let oldest = try #require(sessions.history.last)
+        sessions.start(at: start)
+        let active = try #require(sessions.current)
+        sessions.label(id: oldest.id, String(repeating: "x", count: 70))
+        #expect(sessions.history.last?.workload == String(repeating: "x", count: 60))
+        sessions.label(id: oldest.id, "")
+        #expect(sessions.history == [latest, previous, oldest])
+        sessions.remove(id: previous.id)
+        #expect(sessions.previous == oldest)
+        sessions.remove(id: latest.id)
+        #expect(sessions.last == oldest && sessions.previous == nil)
+        sessions.remove(id: oldest.id)
+        #expect(sessions.history.isEmpty && sessions.current == active)
     }
 
     @Test func comparesOnlyCoveredMetricsInDisplayUnits() {

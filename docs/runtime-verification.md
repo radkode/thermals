@@ -59,7 +59,8 @@ Use a running app with VoiceOver active. Record the app and macOS versions, the 
 2. After two fresh samples, navigate to the history. Check the spoken trend and range. Use the adjustable actions to move both ways and listen for a time and value. On Heat, check the sensor name too. Pause through a sample interval to confirm the selected time stays put. Check the endpoints and an interruption.
 3. Open Settings, use Back to readings, then repeat with Escape. Check that both return to the selected board.
 4. With two test sessions saved, expand Compare sessions. Listen for the summary or coverage limit, then each metric with its previous value, latest value and change. Move away from the summary and wait for a new reading. Focus should stay where you left it.
-5. With a disposable clipboard, copy a receipt. Check that the outcome is announced once.
+5. Open Session history, choose an earlier run and activate Compare with latest. Verify the earlier and latest workload labels and the spoken change. Use All sessions to return to the list. Check that interrupted and missing readings are identifiable.
+6. With a disposable clipboard, copy a test receipt. Check that the outcome is announced once and that no workload or process name reaches the clipboard. Start deleting a disposable session, cancel and confirm that it remains in the list.
 
 The hosted arrow-key and scrolling tests exercise input and layout. On macOS 27, the test window's accessibility hit test returned an unlabeled group for the chart. These checks cannot establish what VoiceOver speaks.
 
