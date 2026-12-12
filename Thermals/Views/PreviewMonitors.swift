@@ -20,7 +20,7 @@ enum PreviewMonitors {
         Monitor(sensors: [], cpuLoad: nil, thermalState: .nominal, history: [], sampledAt: referenceDate, processState: .failed, appMemoryState: .failed, fanState: .unavailable)
     }
 
-    static func recordedHeat() -> Monitor {
+    static func recordedHeat(armed: Bool = false) -> Monitor {
         let source = hot()
         var episodes = HeatEpisodeRecorder()
         for seconds in stride(from: -120.0, through: 0, by: 10) {
@@ -28,9 +28,21 @@ enum PreviewMonitors {
                              systemWatts: 56, gpuWatts: 22,
                              activity: HeatActivity(process: ProcessLoad(name: "Xcode", percent: 340), date: referenceDate.addingTimeInterval(seconds)))
         }
+        var hour = TemperatureHour()
+        for second in stride(from: -3600, through: 0, by: 3) {
+            let t = Double(second)
+            let load = max(0, sin((t + 200) / 230))
+            let temperature = second > -120 ? 93 : 50 + 38 * load + 3 * cos(t / 28)
+            let reading = CPUTemperature(celsius: temperature, source: .die)
+            hour.observe((-2100 ... -1800).contains(second) ? nil : reading,
+                         at: referenceDate.addingTimeInterval(t), segment: 0, interval: 3)
+        }
+        var reminder = CooldownReminder()
+        if armed, let episode = episodes.current { reminder.arm(for: episode.id, in: episodes) }
         return Monitor(sensors: source.sensors, cpuLoad: source.cpuLoad, thermalState: .serious,
-                       history: source.history, fans: source.fans, systemPower: 56, gpuPower: 22,
-                       dailyPeak: source.dailyPeak, heatActivity: source.heatActivity, episodes: episodes,
+                       history: source.history, temperatureHour: hour, processes: source.processes,
+                       fans: source.fans, systemPower: 56, gpuPower: 22,
+                       dailyPeak: source.dailyPeak, heatActivity: source.heatActivity, episodes: episodes, cooldown: reminder,
                        powerSource: PowerSourceReading(state: .charging, adapterWatts: 96), sampledAt: referenceDate)
     }
 

@@ -19,15 +19,22 @@ struct HeatEpisode: Codable, Equatable, Identifiable {
 struct HeatEpisodeRecorder: Codable, Equatable {
     static let storageKey = "heatEpisodes"
     static let maximumGap: TimeInterval = 30
+    static let recoveryCelsius = 75.0
+    static let recoveryDuration: TimeInterval = 30
     private(set) var current: HeatEpisode?
     private(set) var recent: [HeatEpisode] = []
     private var previousPressure = false
     private var recoverySeconds: TimeInterval?
 
+    static func isRecovering(celsius: Double?, pressure: ProcessInfo.ThermalState) -> Bool {
+        guard let celsius else { return false }
+        return celsius < recoveryCelsius && pressure != .serious && pressure != .critical
+    }
+
     mutating func observe(at date: Date, celsius: Double?, pressure: ProcessInfo.ThermalState,
                           systemWatts: Double?, gpuWatts: Double?, activity: HeatActivity?,
                           source: TemperatureSource? = nil, elapsed: TimeInterval? = nil, interrupted: Bool = false,
-                          observationSeconds: TimeInterval? = nil) {
+                          observationSeconds: TimeInterval? = nil, recoveryIsFresh: Bool = true) {
         let pressured = pressure == .serious || pressure == .critical
         let activeProcess = activity.flatMap { $0.isFresh(at: date, elapsed: observationSeconds) ? $0.process?.name : nil }
         var gap: TimeInterval = 0
@@ -57,9 +64,10 @@ struct HeatEpisodeRecorder: Codable, Equatable {
         if let gpuWatts { episode.gpuWatts = max(episode.gpuWatts ?? 0, gpuWatts) }
         current = episode
         previousPressure = pressured
-        if let celsius, celsius < 75, !pressured {
+        if Self.isRecovering(celsius: celsius, pressure: pressure) {
+            if !recoveryIsFresh { recoverySeconds = nil }
             recoverySeconds = recoverySeconds.map { $0 + gap } ?? 0
-            if (recoverySeconds ?? 0) >= 30 { finish(interrupted: false) }
+            if (recoverySeconds ?? 0) >= Self.recoveryDuration { finish(interrupted: false) }
         } else { recoverySeconds = nil }
     }
 

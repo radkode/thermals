@@ -51,12 +51,19 @@ wait "$probe"
 
 On this already busy machine, sampled device utilization was 89 to 92% before a 14-second Metal compute run, 97 to 99% under load and 66 to 77% after. Thermals' existing IOReport `GPU Energy` reader yielded 9.4 to 11.1 W before, 23.3 to 26.3 W under load and 12.2 to 15.9 W after. The first energy reading was unavailable until the counter advanced. The HID reader returned no usable GPU-labeled temperature across 22 samples. The renderer and tiler fields do not establish media-engine activity. These are system GPU readings under concurrent load. A quiet idle baseline, separate media-engine workload and more chip/OS combinations are still needed before selecting a GPU headline. [#45](https://github.com/radkode/thermals/issues/45)
 
+## Heat history checks for 0.9.0
+
+The [native construction probe](./performance-2026-10-28/README.md#implementation-probes) now measures both ranges on the same synthetic Heat workload. On an M3 Pro running macOS 27.2.1, ten Debug windows per range gave median synchronous construction times of 37.11 ms for three minutes and 41.17 ms for one hour. Offscreen raster medians were 16.08 and 16.30 ms. These measurements cover the test host only. Live frame timing, sustained resource use and battery impact need the capture matrix above.
+
+For a native accessibility check without speech, inspect the running window from a separate accessibility client. In a synthetic Heat window using `PreviewMonitors.recordedHeat()`, the selected trait moved from three minutes to one hour. The chart exposed the peak range and both adjustment actions. Two increments read 47°C at 3:13:29 PM and 50°C at 3:13:59 PM, both from the CPU die. Decrement returned to the first peak. Switching back cleared the selected value. The active episode exposed the one-shot button and its recovery condition. These checks do not verify spoken output.
+
 ## VoiceOver in the popover
 
 Use a running app with VoiceOver active. Record the app and macOS versions, the interaction and the words spoken for each step in [#139](https://github.com/radkode/thermals/issues/139). Use test workloads and keep private labels out of the report.
 
 1. Open the popover, then use Command-1, Command-2 and Command-3. On each board, verify the selected tab, the main reading and its unit.
 2. After two fresh samples, navigate to the history. Check the spoken trend and range. Use the adjustable actions to move both ways and listen for a time and value. On Heat, check the sensor name too. Pause through a sample interval to confirm the selected time stays put. Check the endpoints and an interruption.
+   On Heat, switch from 3 min to 1 hr. Check that selection moves, the summary identifies the range of 30-second peaks and an adjustment moves to a recorded peak. Switch back and check that the old selection clears. Expand Heat now during an episode. Check the one-shot action, the stated recovery condition and the cancel action after arming. With macOS notifications blocked, check the link to System Settings.
 3. Open Settings, use Back to readings, then repeat with Escape. Check that both return to the selected board.
 4. With two test sessions saved, expand Compare sessions. Listen for the summary or coverage limit, then each metric with its previous value, latest value and change. Move away from the summary and wait for a new reading. Focus should stay where you left it.
 5. Open Session history, choose an earlier run and activate Compare with latest. Verify the earlier and latest workload labels and the spoken change. Use All sessions to return to the list. Check that interrupted and missing readings are identifiable.

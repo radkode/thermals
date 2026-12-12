@@ -1,6 +1,6 @@
 # Thermals
 
-A macOS menu bar app that shows how hot your Mac is running. The menu bar shows the Mac's temperature; click it for a three-minute temperature chart, system power, CPU load, macOS thermal pressure, and every sensor reading.
+A macOS menu bar app that shows how hot your Mac is running. Click the temperature for a three-minute or one-hour Heat chart, system power, CPU load, macOS thermal pressure and sensor readings.
 
 Requires Apple Silicon and macOS 14 or later. Intel Macs are not supported yet.
 
@@ -57,7 +57,11 @@ Peak today, on HEAT, is the hottest selected temperature since local midnight (`
 
 Running now, on HEAT and CPU, lists the five busiest processes as percentages of one core. `BoardSampling` asks for the list while either board is open. Until the first sample arrives, the list shows the last process known to be busy if that is under 45 seconds old, or else says Sampling. Samples over 45 seconds old are hidden, and failed ones say Process activity unavailable. On HEAT, the plume rises from these rows, and the temperature's direction is in the caption. While the popover is closed or on another screen, `ActivitySampler` samples the busiest process at most every 30 seconds when the Mac is at least 75°C, rising, or under serious or critical pressure. It combines simultaneous requests from peaks and alerts, and reuses results up to five seconds old. The busiest process is observed activity, not proof of the source of all heat.
 
+On Heat, choose **3 min** for every reading or **1 hr** for the hottest reading in each 30-second interval. The hour range describes the peaks. Inspect one to see its original time and sensor. Gaps mark missed samples, sleep and source changes. Thermals builds this history in memory from the usual samples, so it starts fresh at launch.
+
 Heat now or Last heat opens the current heat episode and up to eight completed ones (`HeatEpisodeRecorder`). An episode starts at 85°C or serious/critical OS pressure and ends after 30 seconds below 75°C without serious pressure. Sleep, gaps longer than 30 seconds, lost temperature without pressure, and relaunch interrupt the recording at its last observed sample. A relaunch saves that recovery before the next sample. Pressure duration counts only intervals with serious/critical readings at both ends. Episodes persist locally with peak temperature, peak system/GPU watts and sampled top CPU activity.
+
+Open **Heat now** and choose **Notify when cooled down** for one notification after 30 seconds below 75°C (167°F) without serious or critical pressure. This works even with Heat alerts off and leaves that setting unchanged. You can cancel in the same row. Sleep, missing temperature, a stale sampling interval, a clock jump or quitting clears the request. If macOS blocks notifications, allow them in System Settings, then return and request the notification again.
 
 Power-source context comes from the public IOPowerSources API (`Sensors/PowerSource.swift`): on battery, charging, plugged in, on AC power or unknown. Adapter watts describe adapter capability, not live consumption. Missing charging keys do not imply charging; desktops can report AC without a battery. Readings refresh with the existing sample timer.
 

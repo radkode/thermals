@@ -36,6 +36,88 @@ struct HeatEpisodeTests {
         #expect(recorder.recent.first?.interrupted == false)
     }
 
+    @Test func cooldownFiresOnceAfterSustainedMeasuredRecovery() {
+        var recorder = HeatEpisodeRecorder()
+        var reminder = CooldownReminder()
+        read(&recorder, 0)
+        reminder.arm(for: start, in: recorder)
+        var fired: [Double] = []
+        for second in stride(from: 5.0, through: 95, by: 5) {
+            let pressure: ProcessInfo.ThermalState = second == 40 ? .serious : second == 60 ? .critical : .fair
+            read(&recorder, second, second == 20 ? 75 : 74, pressure)
+            if reminder.observe(recorder, fresh: true) { fired.append(second) }
+        }
+        #expect(fired == [95])
+        #expect(reminder.episodeID == nil)
+        let repeated = reminder.observe(recorder, fresh: true)
+        #expect(!repeated)
+    }
+
+    @Test func cancellationAndLatePermissionCannotTargetAnotherEpisode() {
+        var recorder = HeatEpisodeRecorder()
+        var reminder = CooldownReminder()
+        read(&recorder, 0)
+        reminder.arm(for: start, in: recorder)
+        reminder.cancel()
+        for second in [10.0, 20, 30, 40] { read(&recorder, second, 74) }
+        let cancelled = reminder.observe(recorder, fresh: true)
+        #expect(!cancelled)
+        let expired = reminder.arm(for: start, in: recorder)
+        #expect(!expired)
+        read(&recorder, 50)
+        reminder.arm(for: start.addingTimeInterval(50), in: recorder)
+        let late = reminder.arm(for: start, in: recorder)
+        #expect(!late)
+        #expect(reminder.episodeID == start.addingTimeInterval(50))
+    }
+
+    @Test func interruptionsAndMissingReadingsCancelCooldown() {
+        var recorder = HeatEpisodeRecorder()
+        read(&recorder, 0)
+        var reminder = CooldownReminder()
+        reminder.arm(for: start, in: recorder)
+        read(&recorder, 10, nil, .serious)
+        #expect(recorder.current?.id == start)
+        let missing = reminder.observe(recorder, fresh: false)
+        #expect(!missing && reminder.episodeID == nil)
+
+        read(&recorder, 20)
+        reminder.arm(for: start, in: recorder)
+        read(&recorder, 60, 70)
+        let interrupted = reminder.observe(recorder, fresh: true)
+        #expect(!interrupted && reminder.episodeID == nil)
+    }
+
+    @Test func aStaleFinalReadingCannotTriggerOrDeferACooldown() {
+        var recorder = HeatEpisodeRecorder()
+        var reminder = CooldownReminder()
+        read(&recorder, 0)
+        reminder.arm(for: start, in: recorder)
+        read(&recorder, 10, 70)
+        read(&recorder, 40, 70)
+        #expect(recorder.recent.first?.interrupted == false)
+        let stale = reminder.observe(recorder, fresh: false)
+        let fresh = reminder.observe(recorder, fresh: true)
+        #expect(!stale && !fresh && reminder.episodeID == nil)
+    }
+
+    @Test func armingAfterAGapWaitsForThirtyFreshSeconds() {
+        var recorder = HeatEpisodeRecorder()
+        read(&recorder, 0)
+        read(&recorder, 10, 70)
+        recorder.observe(at: start.addingTimeInterval(30), celsius: 70, pressure: .nominal,
+                         systemWatts: nil, gpuWatts: nil, activity: nil, recoveryIsFresh: false)
+        var reminder = CooldownReminder()
+        reminder.arm(for: start, in: recorder)
+        var fired: [Double] = []
+        for second in [40.0, 50, 59, 60] {
+            read(&recorder, second, 70)
+            if reminder.observe(recorder, fresh: true) { fired.append(second) }
+        }
+        #expect(fired == [60])
+        #expect(recorder.recent.first?.duration == 60)
+    }
+
     @Test func shortSleepInterruptsAnEpisodeWithoutCountingAClockChange() throws {
         var recorder = HeatEpisodeRecorder()
         read(&recorder, 0, 91, .serious)

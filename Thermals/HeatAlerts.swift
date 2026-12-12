@@ -74,6 +74,29 @@ enum HeatAlertMessage {
     }
 }
 
+struct CooldownReminder {
+    private(set) var episodeID: HeatEpisode.ID?
+
+    @discardableResult
+    mutating func arm(for id: HeatEpisode.ID, in episodes: HeatEpisodeRecorder) -> Bool {
+        guard episodes.current?.id == id else { return false }
+        episodeID = id
+        return true
+    }
+
+    mutating func cancel() {
+        episodeID = nil
+    }
+
+    mutating func observe(_ episodes: HeatEpisodeRecorder, fresh: Bool) -> Bool {
+        guard let episodeID else { return false }
+        if fresh, episodes.current?.id == episodeID { return false }
+        cancel()
+        guard fresh, episodes.current == nil, let completed = episodes.recent.first else { return false }
+        return completed.id == episodeID && !completed.interrupted
+    }
+}
+
 /// Sends a heat alert when the trigger fires, naming the process using the most CPU at that moment.
 @MainActor
 final class HeatAlerts {
@@ -82,22 +105,56 @@ final class HeatAlerts {
 
     private var trigger = HeatAlertTrigger()
     private var sending = false
+    private var cooldownDelivery: Task<Void, Never>?
     private let activitySampler: ActivitySampler
 
     init(activitySampler: ActivitySampler = ActivitySampler()) { self.activitySampler = activitySampler }
 
+    private var temperatureUnit: TemperatureUnit {
+        UserDefaults.standard.string(forKey: "temperatureUnit").flatMap(TemperatureUnit.init(rawValue:)) ?? .system
+    }
+
     func observe(_ temperature: CPUTemperature?, thermalState: ProcessInfo.ThermalState, at seconds: TimeInterval,
                  interrupted: Bool) {
+        if cooldownDelivery != nil, interrupted || !HeatEpisodeRecorder.isRecovering(celsius: temperature?.celsius, pressure: thermalState) {
+            cancelCooldownDelivery()
+        }
         guard trigger.observe(celsius: temperature?.celsius, thermalState: thermalState, at: seconds, interrupted: interrupted),
               UserDefaults.standard.string(forKey: Self.settingKey) != HeatAlertsSetting.off.rawValue
         else { return }
         send(temperature, thermalState: thermalState)
     }
 
+    func cancelCooldownDelivery() {
+        cooldownDelivery?.cancel()
+        cooldownDelivery = nil
+    }
+
+    func sendCooldown() {
+        cancelCooldownDelivery()
+        cooldownDelivery = Task {
+            let access = await NotificationAccess.current()
+            guard !Task.isCancelled else { return }
+            cooldownDelivery = nil
+            guard let request = Self.cooldownRequest(access: access, unit: temperatureUnit) else { return }
+            try? await UNUserNotificationCenter.current().add(request)
+        }
+    }
+
+    static func cooldownRequest(access: NotificationAccess, unit: TemperatureUnit) -> UNNotificationRequest? {
+        guard access == .allowed else { return nil }
+        let threshold = Format.temperature(HeatEpisodeRecorder.recoveryCelsius, unit: unit)
+        let duration = Int(HeatEpisodeRecorder.recoveryDuration)
+        let content = UNMutableNotificationContent()
+        content.title = "Your Mac has cooled down"
+        content.body = "Temperature stayed below \(threshold) for \(duration) seconds without serious or critical thermal pressure."
+        return UNNotificationRequest(identifier: "cooldown", content: content, trigger: nil)
+    }
+
     func send(_ temperature: CPUTemperature?, thermalState: ProcessInfo.ThermalState) {
         guard !sending else { return }
         sending = true
-        let unit = UserDefaults.standard.string(forKey: "temperatureUnit").flatMap(TemperatureUnit.init(rawValue:)) ?? .system
+        let unit = temperatureUnit
         Task {
             defer { sending = false }
             let culprit = await activitySampler.sample().process
@@ -125,6 +182,11 @@ enum NotificationAccess: Equatable {
         case .authorized, .provisional: self = alertsEnabled ? .allowed : .denied
         default: self = .denied
         }
+    }
+
+    @MainActor static func current() async -> NotificationAccess {
+        let settings = await UNUserNotificationCenter.current().notificationSettings()
+        return NotificationAccess(status: settings.authorizationStatus, alertsEnabled: settings.alertSetting == .enabled)
     }
 
     @MainActor static func openSettings() {

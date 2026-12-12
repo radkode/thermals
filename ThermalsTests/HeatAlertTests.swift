@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import UserNotifications
 @testable import Thermals
 
 struct HeatAlertTriggerTests {
@@ -100,6 +101,19 @@ struct HeatAlertTriggerTests {
 }
 
 struct HeatAlertMessageTests {
+    @MainActor @Test func cooldownChecksAccessAndDescribesTheObservedRecovery() throws {
+        for access in [NotificationAccess.checking, .notRequested, .denied] {
+            #expect(HeatAlerts.cooldownRequest(access: access, unit: .celsius) == nil)
+        }
+        for (unit, threshold) in [(TemperatureUnit.celsius, "75°C"), (.fahrenheit, "167°F")] {
+            let request = try #require(HeatAlerts.cooldownRequest(access: .allowed, unit: unit))
+            #expect(request.identifier != HeatAlerts.notificationID)
+            #expect(request.trigger == nil)
+            #expect(request.content.title == "Your Mac has cooled down")
+            #expect(request.content.body == "Temperature stayed below \(threshold) for 30 seconds without serious or critical thermal pressure.")
+        }
+    }
+
     @Test func fallbackTemperatureIsLabeled() {
         let body = HeatAlertMessage.body(celsius: 86, unit: .celsius, thermalState: .nominal, culprit: nil, source: .pmuFallback)
         #expect(body == "PMU temperature 86°.")

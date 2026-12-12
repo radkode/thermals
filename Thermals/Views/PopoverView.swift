@@ -30,6 +30,8 @@ struct PopoverView: View {
     /// Kept here because `ViewThatFits` swaps the board for a scrolling copy when an open section overflows.
     @State private var openSections: Set<HeatSection> = []
     @State private var historyPage = SessionHistoryPage.list
+    @State var showsHour = false
+    @State private var requestingNotifications = false
     @State private var notificationAccess = NotificationAccess.checking
     @State private var notificationError = false
     @State private var screenHeight: CGFloat = 800
@@ -80,7 +82,10 @@ struct PopoverView: View {
             if monitor.sessions.previous == nil { openSections.remove(.comparison) }
         }
         .onChange(of: showsSettings) { _, _ in updateSampling() }
-        .onChange(of: panelIsVisible) { _, _ in updateSampling() }
+        .onChange(of: panelIsVisible) { _, visible in
+            updateSampling()
+            if visible { Task { await refreshPermissions() } }
+        }
         .onDisappear { sample(nil) }
         .task { await refreshPermissions() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
@@ -176,7 +181,10 @@ struct PopoverView: View {
             switch board {
             case .heat:
                 UpdraftHeatBoard(monitor: monitor, open: heatSections, visible: panelIsVisible,
-                                 historyPage: $historyPage) { storedBoard = .cpu }
+                                 historyPage: $historyPage, hour: $showsHour, notification: notification,
+                                 notificationFailed: notificationError, requesting: requestingNotifications,
+                                 requestCooldown: { id in Task { await monitor.requestCooldown(for: id, authorize: requestNotifications) } },
+                                 inspectCPU: { storedBoard = .cpu })
             case .cpu: UpdraftCPUBoard(monitor: monitor)
             case .ram: UpdraftRAMBoard(monitor: monitor)
             }
@@ -196,14 +204,7 @@ struct PopoverView: View {
             alerts: Binding(get: { alerts }, set: { heatAlerts = $0 }),
             notification: notification,
             notificationFailed: notificationError,
-            requestNotifications: {
-                Task {
-                    notificationError = false
-                    do { _ = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert]) }
-                    catch { notificationError = true }
-                    await refreshPermissions()
-                }
-            },
+            requestNotifications: { Task { await requestNotifications() } },
             launch: Binding(get: { preview ? .off : LaunchAtLogin(status: launchStatus) }, set: {
                 let change = LaunchAtLogin.set($0)
                 launchStatus = SMAppService.mainApp.status
@@ -214,11 +215,25 @@ struct PopoverView: View {
         )
     }
 
+    @discardableResult
+    private func requestNotifications() async -> Bool {
+        guard !preview, !requestingNotifications else { return false }
+        requestingNotifications = true
+        defer { requestingNotifications = false }
+        notificationError = false
+        if notificationAccess == .notRequested {
+            do { _ = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert]) }
+            catch { notificationError = true }
+        }
+        await refreshPermissions()
+        return notificationAccess == .allowed
+    }
+
     private func refreshPermissions() async {
         guard !preview else { return }
         launchStatus = SMAppService.mainApp.status
-        let settings = await UNUserNotificationCenter.current().notificationSettings()
-        notificationAccess = NotificationAccess(status: settings.authorizationStatus, alertsEnabled: settings.alertSetting == .enabled)
+        notificationAccess = await NotificationAccess.current()
+        if notificationAccess == .denied, monitor.cooldown.episodeID != nil { monitor.cancelCooldown() }
         if notificationAccess == .allowed || notificationAccess == .denied { notificationError = false }
     }
 
