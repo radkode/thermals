@@ -72,6 +72,18 @@ extension UpdraftTests {
                 "The plume must show before its causes are known")
     }
 
+    @Test func comparisonSelectionSurvivesOtherDisclosuresWhileRecording() {
+        var sessions = PreviewMonitors.sessionReceipt(comparison: true).sessions
+        var open: Set<HeatSection> = [.comparison]
+        #expect(open.showsComparison(for: sessions))
+        sessions.start(at: PreviewMonitors.referenceDate)
+        #expect(!open.showsComparison(for: sessions))
+        open.insert(.sensors)
+        sessions.finish()
+        #expect(open.showsComparison(for: sessions))
+        #expect(open.contains(.sensors))
+    }
+
     @Test func comparisonKeepsOneProcessRowAcrossSamples() throws {
         let now = PreviewMonitors.referenceDate
         let sample = PreviewMonitors.sessionReceipt(comparison: true)

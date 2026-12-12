@@ -4,6 +4,12 @@ import SwiftUI
 /// The parts of HEAT that open in place.
 enum HeatSection: Hashable { case sensors, episodes, receipt, comparison }
 
+extension Set where Element == HeatSection {
+    func showsComparison(for sessions: ThermalSessions) -> Bool {
+        contains(.comparison) && sessions.current == nil && sessions.previous != nil
+    }
+}
+
 /// The die temperature above a plume that rises from the busiest processes.
 struct UpdraftHeatBoard: View {
     let monitor: Monitor
@@ -143,7 +149,7 @@ struct UpdraftHeatBoard: View {
 
     private var running: some View {
         let running = Updraft.RunningProcesses(monitor.processes, state: monitor.processState, activity: monitor.heatActivity, at: now)
-        let comparing = open.contains(.comparison)
+        let comparing = open.showsComparison(for: monitor.sessions)
         let rows = comparing ? 1 : Updraft.RunningProcesses.limit
         return VStack(alignment: .leading, spacing: 0) {
             UpdraftHeading(title: comparing ? "Top process" : "Running now") {

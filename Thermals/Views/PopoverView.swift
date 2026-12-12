@@ -37,13 +37,16 @@ struct PopoverView: View {
     private var board: BoardKind { pinnedBoard ?? storedBoard }
     private var preview: Bool { pinnedBoard != nil }
     private var settingsOpen: Bool { preview ? previewSettings : showsSettings }
-    private var heatSections: Set<HeatSection> {
-        var sections = preview ? previewOpen : openSections
-        if monitor.sessions.current != nil || monitor.sessions.previous == nil { sections.remove(.comparison) }
-        return sections
-    }
     private var alerts: HeatAlertsSetting { preview ? previewAlerts : heatAlerts }
     private var notification: NotificationAccess { preview ? previewNotification : notificationAccess }
+
+    private var heatSections: Binding<Set<HeatSection>> {
+        preview ? .constant(previewOpen) : $openSections
+    }
+
+    private var comparing: Bool {
+        board == .heat && !settingsOpen && heatSections.wrappedValue.showsComparison(for: monitor.sessions)
+    }
 
     var body: some View {
         SecondClock(running: panelIsVisible) { date in
@@ -146,7 +149,7 @@ struct PopoverView: View {
                     ScrollView(.vertical) {
                         content.padding(.horizontal, bleed).frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .onChange(of: board == .heat && !settingsOpen && heatSections.contains(.comparison), initial: true) { _, comparing in
+                    .onChange(of: comparing, initial: true) { _, comparing in
                         if comparing { reader.scrollTo(HeatSection.comparison, anchor: .top) }
                     }
                 }
@@ -162,8 +165,7 @@ struct PopoverView: View {
         } else {
             switch board {
             case .heat:
-                UpdraftHeatBoard(monitor: monitor, open: Binding(get: { heatSections }, set: { openSections = $0 }),
-                                 visible: panelIsVisible) { storedBoard = .cpu }
+                UpdraftHeatBoard(monitor: monitor, open: heatSections, visible: panelIsVisible) { storedBoard = .cpu }
             case .cpu: UpdraftCPUBoard(monitor: monitor)
             case .ram: UpdraftRAMBoard(monitor: monitor)
             }
