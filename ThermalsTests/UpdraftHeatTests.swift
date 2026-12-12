@@ -40,6 +40,12 @@ extension UpdraftTests {
 
     // MARK: Rendering
 
+    @Test func hourAndCooldownKeepContrast() throws {
+        let view = PopoverView(monitor: PreviewMonitors.recordedHeat(), pinnedBoard: .heat, pinnedUnit: .celsius,
+                               previewOpen: [.episodes], previewHeight: 1000, showsHour: true)
+        try auditContrast("heat-hour", view.environment(\.snapshotRendering, true), display: 2, atLeast: 25)
+    }
+
     @Test func heatTextKeepsContrastInEveryState() throws {
         for state in heatStates {
             try auditContrast("heat-\(state.name)",

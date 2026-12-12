@@ -79,7 +79,7 @@ Record stdout, stderr and producer exit status for every command. The original r
 
 ## Implementation probes
 
-The implementation follow-up uses current source, not the pinned analysis worktree. The native probe is opt-in and never runs during ordinary tests. It writes four board PNGs, per-construction timings, native flap animation frames and a PID for attaching a profiler. Create the output directory first. Release tests need `ENABLE_TESTABILITY=YES`; this affects the test build only. Use an existing valid local Apple Development identity so the test host and Sparkle pass library validation:
+The implementation follow-up uses current source, not the pinned analysis worktree. The native probe is opt-in and never runs during ordinary tests. It writes six board PNGs, timing arrays in `rendering.json` and a PID for attaching a profiler. It also emits signposts during animated CPU updates. Use an empty output directory so stale files cannot pass the checks. Create the output directory first. Release tests need `ENABLE_TESTABILITY=YES`; this affects the test build only. Use an existing valid local Apple Development identity so the test host and Sparkle pass library validation:
 
 ```sh
 mkdir -p build/performance-recheck
@@ -92,7 +92,7 @@ TEST_RUNNER_PERF_OUTPUT="$PWD/build/performance-recheck" \
   CODE_SIGN_IDENTITY='<local Apple Development identity>' test
 ```
 
-A successful selected run must report two tests, not zero. Use the suite name as above; a method filter without its Swift Testing identifier can silently select nothing. `TEST_RUNNER_PERF_ATTACH=1` adds a 15-second pause after writing the PID. Keep instrumented runs separate from timing baselines. The 2026-10-29 SwiftUI Instruments capture failed to finalize, while `sample <pid> 10 1 -file <path>` produced usable native stacks. Neither stack occupancy nor synchronous window construction is an FPS measure. The native animation test observes the current system Reduce Motion preference without changing it.
+Confirm that the one selected test, `nativeConstructionAndUpdates()`, passed. A zero-test run is invalid. Verify that `rendering.json` has six distinct fixtures (`heat`, `cpu`, `ram`, `cpu48`, `heat-recent`, `heat-hour`), each with ten positive values in both `native_construction_ms` and `offscreen_raster_ms`. The final pair uses the same synthetic workload with different chart ranges. The hour fixture includes a five-minute gap. Compare medians on the same hardware and build configuration. `TEST_RUNNER_PERF_ATTACH=1` adds a 15-second pause after writing the PID. Keep instrumented runs separate from timing baselines. The 2026-10-29 SwiftUI Instruments capture failed to finalize, while `sample <pid> 10 1 -file <path>` produced usable native stacks. Neither stack occupancy nor synchronous window construction is an FPS measure. The native animation test observes the current system Reduce Motion preference without changing it.
 
 Select `-only-testing:ThermalsTests/MenuBarImageCacheTests` with the same `TEST_RUNNER_PERF_OUTPUT` environment to measure unchanged menu updates. It reports three tests and writes `menu-cache.json`: 1,000 cached controller updates versus 1,000 fresh rasters of a prepared identical label, including assignment to the status button. Process CPU includes all threads. This isolates the menu path and does not measure whole-app idle CPU, allocation rates or battery impact.
 

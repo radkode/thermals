@@ -140,14 +140,15 @@ struct PopoverSnapshotTests {
         #expect(controller.view.frame.height < 520, "Settings must shrink through native sizing constraints")
     }
 
-    @Test func historyCanBeInspectedWithArrowKeys() async throws {
+    @Test(arguments: [false, true]) func historyCanBeInspectedWithArrowKeys(hour: Bool) async throws {
         let end = PreviewMonitors.referenceDate
-        let readings = [TimedValue(date: end.addingTimeInterval(-6), value: 70, source: .die),
+        let readings = [TimedValue(date: end.addingTimeInterval(hour ? -3_500 : -6), value: 70, source: .die),
                         TimedValue(date: end, value: 66, source: .pmuFallback)]
         var selected: Double?
         let history = UpdraftHistory(values: readings, state: .available(end), name: "Temperature", ramp: Updraft.heat,
                                      position: { HeatLevel(celsius: $0).position }, span: 22, range: { _ in "66 to 70°C" },
-                                     sample: { selected = $0; return Format.temperature($0, unit: .celsius) })
+                                     sample: { selected = $0; return Format.temperature($0, unit: .celsius) },
+                                     hour: hour ? .constant(true) : nil)
             .frame(width: 344).environment(\.readingDate, end)
         let controller = NSHostingController(rootView: history)
         let window = NSWindow(contentViewController: controller)
@@ -229,6 +230,7 @@ struct PopoverSnapshotTests {
             ("older-receipt", AnyView(UpdraftSessionHistory(monitor: history, page: .constant(.receipt(earlier.id))))),
             ("older-comparison", AnyView(UpdraftSessionHistory(monitor: history, page: .constant(.comparison(earlier.id))))),
             ("heat", AnyView(UpdraftHeatBoard(monitor: PreviewMonitors.burning(), open: .constant(Self.everything)))),
+            ("heat-hour", AnyView(UpdraftHeatBoard(monitor: PreviewMonitors.recordedHeat(), open: .constant([.episodes]), hour: .constant(true)))),
             ("session-comparison", AnyView(UpdraftHeatBoard(monitor: PreviewMonitors.sessionReceipt(comparison: true), open: .constant([.comparison])))),
             ("heat-long-names", AnyView(UpdraftHeatBoard(monitor: PreviewMonitors.largeMachine(), open: .constant([.sensors])))),
             ("cpu", AnyView(UpdraftCPUBoard(monitor: PreviewMonitors.building(performance: 12, efficiency: 6)))),
@@ -257,6 +259,10 @@ struct PopoverSnapshotTests {
             ("cool", PreviewMonitors.cool(), .heat),
             ("hot", PreviewMonitors.hot(), .heat),
             ("recorded-heat", PreviewMonitors.recordedHeat(), .heat),
+            ("heat-hour", PreviewMonitors.recordedHeat(), .heat),
+            ("cooldown", PreviewMonitors.recordedHeat(), .heat),
+            ("cooldown-armed-fahrenheit", PreviewMonitors.recordedHeat(armed: true), .heat),
+            ("cooldown-denied", PreviewMonitors.recordedHeat(), .heat),
             ("burning", PreviewMonitors.burning(), .heat),
             ("sections-open", PreviewMonitors.burning(), .heat),
             ("session-receipt", PreviewMonitors.sessionReceipt(), .heat),
@@ -297,6 +303,7 @@ struct PopoverSnapshotTests {
             let unit: TemperatureUnit = name.hasSuffix("fahrenheit") ? .fahrenheit : .celsius
             let open: Set<HeatSection> = switch name {
             case "sections-open": Self.everything
+            case "cooldown", "cooldown-armed-fahrenheit", "cooldown-denied": [.episodes]
             case "compare-sessions": [.comparison]
             case "session-history": [.receipt]
             default: []
@@ -307,10 +314,11 @@ struct PopoverSnapshotTests {
                 pinnedBoard: board, pinnedUnit: unit, previewLoginError: name == "login-error",
                 previewSettings: name.hasPrefix("settings") || name.hasPrefix("login"),
                 previewLoginPending: name == "login-pending",
-                previewNotification: name.hasPrefix("settings-denied") ? .denied : name.hasPrefix("settings-permission-needed") ? .notRequested : .allowed,
+                previewNotification: name.hasPrefix("settings-denied") || name == "cooldown-denied" ? .denied : name.hasPrefix("settings-permission-needed") ? .notRequested : .allowed,
                 previewAlerts: name.hasSuffix("-off") ? .off : .on,
                 previewOpen: open,
-                previewHeight: height
+                previewHeight: height,
+                showsHour: name == "heat-hour" || name.hasPrefix("cooldown")
             ).environment(\.snapshotRendering, true)
             let renderer = ImageRenderer(content: view)
             renderer.scale = 2

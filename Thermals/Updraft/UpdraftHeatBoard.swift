@@ -21,6 +21,11 @@ struct UpdraftHeatBoard: View {
     /// Whether the popover is on screen, so nothing animates while it is closed.
     var visible = true
     var historyPage: Binding<SessionHistoryPage> = .constant(.list)
+    var hour: Binding<Bool> = .constant(false)
+    var notification = NotificationAccess.allowed
+    var notificationFailed = false
+    var requesting = false
+    var requestCooldown: (HeatEpisode.ID) -> Void = { _ in }
     var inspectCPU: () -> Void = {}
 
     @Environment(\.temperatureUnit) private var unit
@@ -44,7 +49,7 @@ struct UpdraftHeatBoard: View {
             reading
             readings.padding(.top, 6).padding(.bottom, 10)
             UpdraftHistory(
-                values: monitor.history,
+                values: hour.wrappedValue ? monitor.temperatureHour.peaks : monitor.history,
                 state: monitor.temperatureState,
                 name: "Temperature",
                 ramp: Updraft.heat,
@@ -53,7 +58,8 @@ struct UpdraftHeatBoard: View {
                 range: { "\(Int(unit.value($0.lowerBound).rounded())) to \(Format.temperature($0.upperBound, unit: unit))" },
                 sample: { Format.temperature($0, unit: unit) },
                 notice: notice,
-                retry: monitor.refresh
+                retry: monitor.refresh,
+                hour: hour
             )
             .padding(.top, 8)
             conditions.padding(.top, 10)
@@ -248,15 +254,42 @@ struct UpdraftHeatBoard: View {
         if let episode = recorder.current ?? recorder.recent.first {
             let peak = "peak \(episode.peak.map { Format.temperature($0, unit: unit) } ?? "unavailable")"
             let start = Format.clock(episode.startedAt)
+            let active = monitor.cooldown.episodeID == episode.id ? "Heat now · Alert on" : "Heat now"
             UpdraftDisclosure(
-                name: recorder.current == nil ? "Last heat" : "Heat now",
+                name: recorder.current == nil ? "Last heat" : active,
                 value: recorder.current == nil ? "\(start) · \(Updraft.duration(episode.duration)) · \(peak)" : "since \(start) · \(peak)",
                 isOpen: isOpen(.episodes)
             ) {
+                if let current = recorder.current { cooldown(for: current) }
                 ForEach([recorder.current].compactMap { $0 } + recorder.recent) { UpdraftNote($0.summary(unit: unit)) }
                 UpdraftNote(HeatEpisode.summaryNote)
             }
-            .help(HeatEpisode.help)
+            .help(recorder.current == nil ? HeatEpisode.help : "Open for a one-time cooldown notification. " + HeatEpisode.help)
+        }
+    }
+
+    @ViewBuilder private func cooldown(for episode: HeatEpisode) -> some View {
+        let threshold = Format.temperature(HeatEpisodeRecorder.recoveryCelsius, unit: unit)
+        let duration = Int(HeatEpisodeRecorder.recoveryDuration)
+        let condition = "Below \(threshold) for \(duration) seconds without serious or critical pressure."
+        if monitor.cooldown.episodeID == episode.id {
+            UpdraftPill(title: "Cancel notification", accessibilityName: "Cancel cooldown notification", action: monitor.cancelCooldown)
+                .padding(.leading, 14)
+            UpdraftNote("Notification on for this episode. " + condition)
+        } else if !monitor.temperatureState.isCurrent(at: now, interval: interval) {
+            UpdraftNote("A cooldown notification needs a fresh temperature reading.")
+        } else if notification == .denied {
+            UpdraftPill(title: "Open Notifications", accessibilityName: "Open macOS notification settings", action: NotificationAccess.openSettings)
+                .padding(.leading, 14)
+            UpdraftNote("Allow notifications for Thermals, then return here to request a cooldown alert.")
+        } else if requesting || notification == .checking {
+            UpdraftNote("Checking notification access…")
+        } else {
+            UpdraftPill(title: "Notify when cooled down", accessibilityName: "Notify when cooled down for this episode") {
+                requestCooldown(episode.id)
+            }
+            .padding(.leading, 14)
+            UpdraftNote(notificationFailed ? "Couldn’t request notification access. Try again." : condition)
         }
     }
 

@@ -18,13 +18,14 @@ struct RenderingPerformanceTests {
         var results: [[String: Any]] = []
         let fixtures: [(String, BoardKind, Monitor)] = [
             ("heat", .heat, PreviewMonitors.hot()), ("cpu", .cpu, PreviewMonitors.hot()),
-            ("ram", .ram, PreviewMonitors.hot()), ("cpu48", .cpu, PreviewMonitors.largeMachine())
+            ("ram", .ram, PreviewMonitors.hot()), ("cpu48", .cpu, PreviewMonitors.largeMachine()),
+            ("heat-recent", .heat, PreviewMonitors.recordedHeat()), ("heat-hour", .heat, PreviewMonitors.recordedHeat())
         ]
         for (name, board, monitor) in fixtures {
             var construction: [Double] = []
             var raster: [Double] = []
             for iteration in 0..<10 {
-                let view = PopoverView(monitor: monitor, pinnedBoard: board, pinnedUnit: .celsius, previewHeight: 736)
+                let view = PopoverView(monitor: monitor, pinnedBoard: board, pinnedUnit: .celsius, previewHeight: 736, showsHour: name == "heat-hour")
                 let start = DispatchTime.now().uptimeNanoseconds
                 let interval = signposter.beginInterval("Board construction")
                 let controller = NSHostingController(rootView: view)

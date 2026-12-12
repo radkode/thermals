@@ -35,6 +35,8 @@ final class Monitor {
     private(set) var thermalState = ProcessInfo.processInfo.thermalState
     /// CPU temperature readings, oldest first, covering `historyWindow`.
     private(set) var history: [TimedValue] = []
+    private(set) var temperatureHour = TemperatureHour()
+    private(set) var cooldown = CooldownReminder()
     private(set) var coreLoads: [CoreLoad] = []
     /// Total CPU load in percent, oldest first, covering `historyWindow`.
     private(set) var loadHistory: [TimedValue] = []
@@ -136,6 +138,7 @@ final class Monitor {
         cpuLoad: Double?,
         thermalState: ProcessInfo.ThermalState,
         history: [TimedValue],
+        temperatureHour: TemperatureHour = TemperatureHour(),
         coreLoads: [CoreLoad] = [],
         loadHistory: [TimedValue] = [],
         processes: [ProcessLoad] = [],
@@ -149,6 +152,7 @@ final class Monitor {
         dailyPeak: DailyPeak? = nil,
         heatActivity: HeatActivity? = nil,
         episodes: HeatEpisodeRecorder = HeatEpisodeRecorder(),
+        cooldown: CooldownReminder = CooldownReminder(),
         powerSource: PowerSourceReading? = nil,
         sessions: ThermalSessions = ThermalSessions(),
         sampledAt: Date? = nil,
@@ -166,6 +170,7 @@ final class Monitor {
         self.cpuLoad = cpuLoad
         self.thermalState = thermalState
         self.history = history
+        self.temperatureHour = temperatureHour
         self.coreLoads = coreLoads
         self.loadHistory = loadHistory
         self.processes = processes
@@ -179,6 +184,7 @@ final class Monitor {
         self.dailyPeak = dailyPeak
         self.heatActivity = heatActivity
         self.episodes = episodes
+        self.cooldown = cooldown
         self.powerSource = powerSource
         self.sessions = sessions
         let now = sampledAt ?? history.last?.date ?? loadHistory.last?.date ?? memoryHistory.last?.date ?? Date.now
@@ -260,8 +266,19 @@ final class Monitor {
         await task.value
     }
 
+    func requestCooldown(for id: HeatEpisode.ID) {
+        guard heatAlerts != nil, temperatureState.isCurrent(at: .now, interval: rate.seconds) else { return }
+        cooldown.arm(for: id, in: episodes)
+    }
+
+    func cancelCooldown() {
+        cooldown.cancel()
+        heatAlerts?.cancelCooldownDelivery()
+    }
+
     func prepareForSleep() {
         PerformanceTrace.signpost.emitEvent("Will sleep")
+        cancelCooldown()
         sleeping = true
         sleepGeneration += 1
         interrupted = true
@@ -288,6 +305,8 @@ final class Monitor {
         let elapsed = previousObservation.map { seconds - $0.seconds }
         if let previousObservation, let elapsed, abs(now.timeIntervalSince(previousObservation.date) - elapsed) > 2 {
             history.removeAll()
+            temperatureHour = TemperatureHour()
+            cancelCooldown()
             loadHistory.removeAll()
             memoryHistory.removeAll()
             heatActivity = nil
@@ -320,17 +339,23 @@ final class Monitor {
                 saveSessions()
             }
             let previous = episodes
+            let continuous = elapsed.map { (0...max(15, rate.seconds * 2)).contains($0) } ?? false
             episodes.observe(at: now, celsius: cpuTemperature, pressure: thermalState,
                              systemWatts: systemPower, gpuWatts: gpuPower, activity: heatActivity,
-                             source: selectedTemperature?.source, elapsed: elapsed, interrupted: resumed, observationSeconds: sample.elapsed)
+                             source: selectedTemperature?.source, elapsed: elapsed, interrupted: resumed, observationSeconds: sample.elapsed,
+                             recoveryIsFresh: continuous)
+            if cooldown.episodeID != nil {
+                let fresh = continuous && temperatureState.isCurrent(at: .now, interval: rate.seconds)
+                if cooldown.observe(episodes, fresh: fresh) { heatAlerts?.sendCooldown() }
+            }
             if episodes != previous { saveEpisodes() }
         }
         coreNames = CoreLayout.names(for: sample.cores)
         updateCPU(ticks: sample.ticks, at: now)
-        if let selectedTemperature {
-            history.append(TimedValue(date: now, value: selectedTemperature.celsius, segment: sleepGeneration, source: selectedTemperature.source))
-            if tracksPeak { trackPeak(selectedTemperature, at: now, seconds: seconds) }
+        if let reading = temperatureHour.observe(selectedTemperature, at: now, segment: sleepGeneration, interval: rate.seconds) {
+            history.append(reading)
         }
+        if tracksPeak, let selectedTemperature { trackPeak(selectedTemperature, at: now, seconds: seconds) }
         if let memory { memoryHistory.append(TimedValue(date: now, value: memory.usedPercent, segment: sleepGeneration)) }
         pruneHistory(at: now)
         if HeatActivity.shouldSample(celsius: cpuTemperature, pressure: thermalState,

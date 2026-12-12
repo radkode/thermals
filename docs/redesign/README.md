@@ -24,7 +24,13 @@ The [review in #138](https://github.com/radkode/thermals/issues/138) started fro
 
 - **The second glance was the hard one.** A developer checking a build could see 96% load and 298% for Xcode. The explanation required a hover. Both process lists now give the scale in the heading and use the same bar lengths. Xcode is using nearly three cores. The headline covers all twelve. An estimate stays separate from measured processes.
 - **Color and quantity answer different questions.** A quiet plume was hard to see at ordinary temperatures. It now has more light at the low end. The CPU branches keep violet around the bright discharge as load rises. Memory keeps its blue waterline and independent pressure reading. The selected tab gets an underline so hover and selection remain distinct.
-- **A spike needs a time and a value.** The chart labels its observed range. A pointer stays at a position as the plot advances. Arrow keys and accessibility adjustments stay with a sample by timestamp. Each point carries its original sensor source. The hit test follows continuous runs, with a 3pt allowance at the ends for the dots. It never interpolates a measurement. Empty charts show the explanation without time labels.
+- **A spike needs a time and a value.** The chart labels its observed range. A pointer stays at a position as the plot advances. Arrow keys and accessibility adjustments stay with a sample by timestamp. Each point carries its original sensor source. The hit test follows continuous runs, with a 3pt allowance at the ends for the dots. It never interpolates a measurement. Empty charts explain what is missing. Heat retains the range controls and Now while waiting for readings. A sensor notice with Retry replaces the whole chart.
+
+### Heat over time
+
+The [hour chart and cooldown action](./img/native-cooldown.png) use the same space as the three-minute chart and the expanded Heat now row. Keep the range selection in `PopoverView` so overflow does not reset it. The two ranges share interruption boundaries. **1 hr** uses the actual peak time within each 30-second interval. The right edge follows the sampling clock, even when the latest peak was earlier.
+
+To check the one-shot action, compare `popover-cooldown.png`, `popover-cooldown-armed-fahrenheit.png` and `popover-cooldown-denied.png`. Also check `narrow-heat-hour.png` at 344pt. These are synthetic ImageRenderer fixtures from `PreviewMonitors.recordedHeat()`. The image above uses the first capture at 400px wide. An active request shows **Alert on** in the closed row and **Cancel notification** inside. Last heat has no notification action.
 
 ### Settings and sessions
 
@@ -79,7 +85,7 @@ Everything lives in `Thermals/Updraft/`:
 | `UpdraftRAMBoard.swift` | RAM. The tank, captions and app rows are pure functions on `Updraft`, tested in `UpdraftRAMTests`. |
 | `UpdraftReading.swift` | The large number with its unit and how it looks in water, the small readings beside it, and section headings. |
 | `UpdraftSettings.swift` | Settings, its segmented control and the update row. `PopoverView` builds the `SettingsModel` it shows. |
-| `UpdraftHistory.swift` | Three-minute charts, sample inspection and empty states. `HistoryTrace` maps each point to its original reading and splits the line at gaps and source changes. |
+| `UpdraftHistory.swift` | Three-minute charts, Heat's hour of 30-second peaks, sample inspection and empty states. `HistoryTrace` maps each point to its original reading and splits the line at gaps and source changes. |
 | `UpdraftSessionHistory.swift` | Saved runs, receipt editing, copy and deletion confirmation. |
 | `UpdraftSessionComparison.swift` | Both the last-two shortcut and an earlier run compared with the latest. |
 | `UpdraftRows.swift` | Rows, rows with a bar, disclosures, notes and the outlined button. |

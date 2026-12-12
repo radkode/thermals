@@ -58,6 +58,21 @@ struct MonitorSamplingTests {
         #expect(monitor.cpuState == .loading)
     }
 
+    @Test func oneMissingReadingSplitsBothHeatRanges() async {
+        let date = Date(timeIntervalSinceReferenceDate: 0)
+        let sensors = [SensorReading(id: 1, name: "PMU tdie1", celsius: 61)]
+        let source = ControlledSensors(sample: SensorSample(date: date, sensors: sensors))
+        await source.release()
+        let monitor = Monitor(sensors: [], cpuLoad: nil, thermalState: .nominal, history: [], collect: { await source.read() })
+        await monitor.refresh()
+        await source.set(SensorSample(date: date.addingTimeInterval(6)))
+        await monitor.refresh()
+        await source.set(SensorSample(date: date.addingTimeInterval(12), sensors: sensors))
+        await monitor.refresh()
+        #expect(monitor.history.map(\.segment) == [0, 1])
+        #expect(monitor.temperatureHour.peaks == monitor.history)
+    }
+
     @Test func sessionsAwaitTheirFreshBoundarySamples() async throws {
         let name = "Thermals.SamplingTests.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: name))
@@ -143,6 +158,7 @@ struct MonitorSamplingTests {
         await source.set(SensorSample(date: back, sensors: [sensor], fans: fans, elapsed: 6))
         await monitor.refresh()
         #expect(monitor.history.map(\.date) == [back])
+        #expect(monitor.temperatureHour.peaks.map(\.date) == [back])
         #expect(monitor.temperatureState == .available(back))
         #expect(monitor.sensorBatchState == .available(back))
         #expect(monitor.fanState == .failed)
@@ -150,6 +166,7 @@ struct MonitorSamplingTests {
         await source.set(SensorSample(date: forward, sensors: [sensor], fans: [], elapsed: 12))
         await monitor.refresh()
         #expect(monitor.history.map(\.date) == [forward])
+        #expect(monitor.temperatureHour.peaks.map(\.date) == [forward])
         #expect(monitor.fanState == .available(forward))
     }
 
