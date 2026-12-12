@@ -28,13 +28,13 @@ The [review in #138](https://github.com/radkode/thermals/issues/138) started fro
 
 ### Settings and sessions
 
-The gear, Back to readings and Escape return to the selected board. [Settings](./img/native-settings.png) groups the reading preferences, shortcut and login behavior, then alerts. The threshold follows the chosen unit. A declined notification request replaces any earlier request failure.
+The gear, Back to readings and Escape return to the selected board. [Settings](./img/native-settings.png) groups the reading preferences, shortcut and login behavior, then alerts. The threshold follows the chosen unit. [Fahrenheit Settings](./img/native-settings-fahrenheit.png) explains why 184°F can qualify when the trigger rounds Celsius first. A declined notification request replaces any earlier request failure.
 
-The [session comparison](./img/native-comparison.png) gives spare width to the metric column so the numbers line up even with a persistent scrollbar. Copy receipt reports success or offers a retry. The local workload label stays private.
+The [session comparison](./img/native-comparison.png) leads with elapsed time and time under pressure. Opening it reserves one process row instead of five. This saves 100pt and keeps the comparison still as process samples arrive. The scrolling copy brings it into view once on opening. Both the process and memory bars scale to the space left between the two fixed columns. Copy receipt reports success or offers a retry. The local workload label stays private.
 
 ### Regression checks
 
-Use the [snapshot command](../../README.md#design-snapshots). The three images here are the hot fixtures at 400px wide. Check the 344pt content proposal as well as the full panel. The contrast suite measures the field under the large reading and unit, including the edge around them. The native hosting tests exercise arrow keys and receipt editing. Offscreen rendering cannot show the native workload text field, and the test host did not expose the chart to accessibility queries. Live VoiceOver verification is tracked in [#139](https://github.com/radkode/thermals/issues/139).
+Use the [snapshot command](../../README.md#design-snapshots). The three images here are the hot fixtures at 400px wide. Check the 344pt content proposal as well as the full panel. The contrast suite measures the field under the large reading and unit, including the edge around them. The native hosting tests exercise arrow keys and receipt editing. Offscreen rendering cannot show the native workload text field, and the test host did not expose the chart to accessibility queries. The [live VoiceOver check](../runtime-verification.md#voiceover-in-the-popover) is tracked in [#139](https://github.com/radkode/thermals/issues/139).
 
 ## The idea
 

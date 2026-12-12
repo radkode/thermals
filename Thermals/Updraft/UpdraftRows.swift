@@ -71,7 +71,6 @@ struct UpdraftBarRow: View {
 
     static let height: CGFloat = 25
     static let barHeight: CGFloat = 5
-    private static let longest = 176.0
 
     var body: some View {
         HStack(spacing: 0) {
@@ -83,12 +82,14 @@ struct UpdraftBarRow: View {
                 .calm(.names)
                 .padding(.trailing, 8)
                 .frame(width: 124, alignment: .leading)
-            Capsule()
-                .fill(bar.color)
-                .frame(minWidth: 4, maxWidth: max(4, length * Self.longest))
-                .frame(height: Self.barHeight)
-                .fieldSource(weight: weight)
-                .frame(maxWidth: .infinity)
+            GeometryReader { track in
+                Capsule()
+                    .fill(bar.color)
+                    .frame(width: max(4, length * track.size.width))
+                    .fieldSource(weight: weight)
+                    .frame(maxWidth: .infinity)
+            }
+            .frame(height: Self.barHeight)
             Text(value)
                 .fontWeight(.semibold)
                 .ink(valueInk)

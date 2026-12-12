@@ -5,7 +5,14 @@ struct UpdraftSessionComparison: View {
     @Environment(\.temperatureUnit) private var unit
 
     var body: some View {
+        let summary = comparison.summary
         VStack(alignment: .leading, spacing: 12) {
+            if let summary {
+                Text(summary)
+                    .font(Updraft.font(.caption, .medium))
+                    .ink(.primary)
+                    .accessibilityAddTraits(.isHeader)
+            }
             Grid(alignment: .trailing, horizontalSpacing: 14, verticalSpacing: 7) {
                 GridRow {
                     Color.clear.gridCellUnsizedAxes(.vertical)
@@ -36,10 +43,10 @@ struct UpdraftSessionComparison: View {
 
             context("Previous", comparison.previous)
             context("Latest", comparison.latest)
-            ForEach(limitations, id: \.self) { note in
+            ForEach(limitations.filter { $0 != summary }, id: \.self) { note in
                 Text(note).ink(.secondary)
             }
-            Text("Other work on this Mac can affect both runs. Repeat the same workload from a similar starting temperature to check normal variation.")
+            Text("Other work on this Mac can affect both runs. Compare similar workloads and starting temperatures.")
                 .ink(.tertiary)
         }
         .font(Updraft.font(.label))

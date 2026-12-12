@@ -61,9 +61,9 @@ extension UpdraftTests {
     @Test func alertRuleUsesSelectedTemperatureUnit() {
         let celsius = Updraft.alertRule(unit: .celsius)
         let fahrenheit = Updraft.alertRule(unit: .fahrenheit)
-        #expect(celsius.contains("85°C"))
-        #expect(fahrenheit.contains("185°F"))
-        #expect(fahrenheit == celsius.replacingOccurrences(of: "85°C", with: "185°F"))
+        #expect(celsius == "After 30 s at 85°C or higher, or under serious or critical pressure. Once per episode, at least 10 min apart.")
+        #expect(fahrenheit == "After 30 s at about 185°F or higher, or under serious or critical pressure. " +
+                "Alerts use rounded Celsius, so 184°F can qualify. Once per episode, at least 10 min apart.")
     }
 
     @Test func settingsOptionsStayAlignedAcrossRows() throws {

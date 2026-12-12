@@ -140,6 +140,7 @@ extension ThermalSessionTests {
         #expect(pair.change(for: .elapsed, unit: .celsius) == "0s")
         #expect(pair.change(for: .energy, unit: .celsius) == "−0.10 Wh")
         #expect(pair.change(for: .pressure, unit: .celsius) == "−20s")
+        #expect(pair.summary == "The latest run took about the same time and logged 20s less under serious or critical pressure.")
         second.powerSeconds = 17.99
         #expect(SessionComparison(previous: first, latest: second).change(for: .energy, unit: .celsius) == nil)
         second.powerSeconds = 18
@@ -152,6 +153,42 @@ extension ThermalSessionTests {
         #expect(SessionComparison.Metric.allCases.allSatisfy {
             SessionComparison(previous: first, latest: second).change(for: $0, unit: .celsius) == nil
         })
+    }
+
+    @Test func comparisonSummarizesElapsedAndPressureChanges() {
+        var first = recorded(85)
+        first.elapsedSeconds = 150
+        first.observedSeconds = 150
+        first.pressureSeconds = 0
+        var second = recorded(93, power: nil)
+        second.elapsedSeconds = 120
+        second.observedSeconds = 108
+        second.pressureSeconds = 50
+        #expect(SessionComparison(previous: first, latest: second).summary ==
+                "The latest run took 30s less but logged 50s more under serious or critical pressure.")
+        #expect(SessionComparison(previous: second, latest: first).summary ==
+                "The latest run took 30s more but logged 50s less under serious or critical pressure.")
+
+        second.pressureSeconds = 0
+        #expect(SessionComparison(previous: first, latest: second).summary ==
+                "The latest run took 30s less and logged about the same time under serious or critical pressure.")
+        first.pressureSeconds = 10
+        #expect(SessionComparison(previous: first, latest: second).summary ==
+                "The latest run took 30s less and logged 10s less under serious or critical pressure.")
+    }
+
+    @Test func comparisonSummaryExplainsMissingCoverage() {
+        let first = recorded(60)
+        var second = recorded(65)
+        second.pressureSeconds = 0
+        for observed in [0.0, 17.99] {
+            second.observedSeconds = observed
+            #expect(SessionComparison(previous: first, latest: second).summary == "Less than 90% of a session was observed.")
+        }
+        second.elapsedSeconds = 0
+        #expect(SessionComparison(previous: first, latest: second).summary == "A recording has no elapsed time.")
+        second.interrupted = true
+        #expect(SessionComparison(previous: second, latest: first).summary == "A recording was interrupted.")
     }
 
     @Test func missingOrMixedTemperatureNeverProducesAPeakChange() {
@@ -193,6 +230,7 @@ extension ThermalSessionTests {
                      SessionComparison(previous: after, latest: before)] {
             #expect(pair.change(for: .elapsed, unit: .celsius) == "0s")
             #expect(pair.change(for: .pressure, unit: .celsius) == "0s")
+            #expect(pair.summary == "Elapsed time and time under serious or critical pressure were unchanged to the nearest second.")
             #expect(pair.change(for: .peak, unit: .celsius) == "0°C")
             #expect(pair.change(for: .energy, unit: .celsius) == "0.00 Wh")
         }

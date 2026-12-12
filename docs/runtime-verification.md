@@ -51,6 +51,18 @@ wait "$probe"
 
 On this already busy machine, sampled device utilization was 89 to 92% before a 14-second Metal compute run, 97 to 99% under load and 66 to 77% after. Thermals' existing IOReport `GPU Energy` reader yielded 9.4 to 11.1 W before, 23.3 to 26.3 W under load and 12.2 to 15.9 W after. The first energy reading was unavailable until the counter advanced. The HID reader returned no usable GPU-labeled temperature across 22 samples. The renderer and tiler fields do not establish media-engine activity. These are system GPU readings under concurrent load. A quiet idle baseline, separate media-engine workload and more chip/OS combinations are still needed before selecting a GPU headline. [#45](https://github.com/radkode/thermals/issues/45)
 
+## VoiceOver in the popover
+
+Use a running app with VoiceOver active. Record the app and macOS versions, the interaction and the words spoken for each step in [#139](https://github.com/radkode/thermals/issues/139). Use test workloads and keep private labels out of the report.
+
+1. Open the popover, then use Command-1, Command-2 and Command-3. On each board, verify the selected tab, the main reading and its unit.
+2. After two fresh samples, navigate to the history. Check the spoken trend and range. Use the adjustable actions to move both ways and listen for a time and value. On Heat, check the sensor name too. Pause through a sample interval to confirm the selected time stays put. Check the endpoints and an interruption.
+3. Open Settings, use Back to readings, then repeat with Escape. Check that both return to the selected board.
+4. With two test sessions saved, expand Compare sessions. Listen for the summary or coverage limit, then each metric with its previous value, latest value and change. Move away from the summary and wait for a new reading. Focus should stay where you left it.
+5. With a disposable clipboard, copy a receipt. Check that the outcome is announced once.
+
+The hosted arrow-key and scrolling tests exercise input and layout. On macOS 27, the test window's accessibility hit test returned an unlabeled group for the chart. These checks cannot establish what VoiceOver speaks.
+
 ## Repeat a session with the same workload
 
 To check the comparison with real sensors, set `TEST_RUNNER_SESSION_COMPARISON_OUTPUT` to an absolute output filename and run the `ThermalsTests/SessionComparisonHardwareTests` suite with the normal Xcode test command. The test records two eight-second observation windows three seconds apart, starts and stops through Monitor, reloads both receipts from an isolated preferences suite and writes the readings and changes. Ordinary work on the Mac continues.

@@ -171,9 +171,16 @@ struct UpdraftUpdateRow: View {
 
 extension Updraft {
     static func alertRule(unit: TemperatureUnit) -> String {
-        let threshold = Format.temperature(HeatAlertTrigger.thresholdCelsius, unit: unit)
+        let cutoff = HeatAlertTrigger.thresholdCelsius
+        let threshold = Format.temperature(cutoff, unit: unit)
         let seconds = Int(HeatAlertTrigger.sustain)
         let minutes = Int(HeatAlertTrigger.cooldown / 60)
-        return "After \(seconds) s at \(threshold) or higher, or under serious or critical pressure. Once per episode, at least \(minutes) min apart."
+        let temperature = unit == .fahrenheit ? "about \(threshold)" : threshold
+        var rule = "After \(seconds) s at \(temperature) or higher, or under serious or critical pressure."
+        if unit == .fahrenheit {
+            let boundary = Format.temperature(cutoff - 0.5, unit: unit)
+            rule += " Alerts use rounded Celsius, so \(boundary) can qualify."
+        }
+        return rule + " Once per episode, at least \(minutes) min apart."
     }
 }

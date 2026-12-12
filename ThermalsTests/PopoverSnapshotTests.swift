@@ -69,9 +69,12 @@ struct PopoverSnapshotTests {
         window.isReleasedWhenClosed = false
         window.contentView = host
         defer { window.close() }
+        let pair = PreviewMonitors.sessionReceipt(comparison: true)
         let cases: [(monitor: Monitor, board: BoardKind, open: Set<HeatSection>, height: CGFloat, needsScroll: Bool)] = [
+            (pair, .heat, [], 736, false),
+            (pair, .heat, [.comparison], 736, true),
             (PreviewMonitors.burning(), .heat, Self.everything, 736, true),
-            (PreviewMonitors.sessionReceipt(comparison: true), .heat, [.comparison], 736, true),
+            (pair, .heat, [.comparison], 736, true),
             (PreviewMonitors.hot(), .heat, [], 736, false),
             (PreviewMonitors.hot(), .cpu, [], 736, false),
             (PreviewMonitors.largeMachine(), .cpu, [], 736, false),
@@ -91,6 +94,18 @@ struct PopoverSnapshotTests {
                 let scroll = try #require(scrolls.first)
                 let document = try #require(scroll.documentView)
                 #expect(document.frame.height > scroll.contentView.bounds.height)
+                if open.contains(.comparison) {
+                    #expect(abs(scroll.documentVisibleRect.maxY - document.bounds.maxY) <= 1,
+                            "Opening the comparison should bring the results into view")
+                    document.scroll(NSPoint(x: 0, y: 80))
+                    let position = scroll.documentVisibleRect.minY
+                    #expect(abs(position - 80) <= 1)
+                    host.rootView = PopoverView(monitor: monitor, pinnedBoard: board, previewOpen: open,
+                                                previewHeight: height, previewDate: PreviewMonitors.referenceDate.addingTimeInterval(1))
+                    host.layoutSubtreeIfNeeded()
+                    try await Task.sleep(for: .milliseconds(100))
+                    #expect(abs(scroll.documentVisibleRect.minY - position) <= 1, "The clock must not pull the reader back down")
+                }
             }
         }
         host.rootView = PopoverView(monitor: PreviewMonitors.hot(), pinnedBoard: .heat, previewSettings: true, previewHeight: 736)
@@ -235,6 +250,7 @@ struct PopoverSnapshotTests {
             ("update-available", PreviewMonitors.cool(), .heat),
             ("login-error", PreviewMonitors.cool(), .heat),
             ("settings", PreviewMonitors.cool(), .heat),
+            ("settings-fahrenheit", PreviewMonitors.cool(), .heat),
             ("settings-denied", PreviewMonitors.cool(), .heat),
             ("settings-permission-needed", PreviewMonitors.cool(), .heat),
             ("settings-off", PreviewMonitors.cool(), .heat),

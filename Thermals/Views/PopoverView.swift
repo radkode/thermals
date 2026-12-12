@@ -37,6 +37,11 @@ struct PopoverView: View {
     private var board: BoardKind { pinnedBoard ?? storedBoard }
     private var preview: Bool { pinnedBoard != nil }
     private var settingsOpen: Bool { preview ? previewSettings : showsSettings }
+    private var heatSections: Set<HeatSection> {
+        var sections = preview ? previewOpen : openSections
+        if monitor.sessions.current != nil || monitor.sessions.previous == nil { sections.remove(.comparison) }
+        return sections
+    }
     private var alerts: HeatAlertsSetting { preview ? previewAlerts : heatAlerts }
     private var notification: NotificationAccess { preview ? previewNotification : notificationAccess }
 
@@ -137,8 +142,13 @@ struct PopoverView: View {
                     .frame(height: geometry.size.height, alignment: .top)
                     .clipped()
             } else {
-                ScrollView(.vertical) {
-                    content.padding(.horizontal, bleed).frame(maxWidth: .infinity, alignment: .leading)
+                ScrollViewReader { reader in
+                    ScrollView(.vertical) {
+                        content.padding(.horizontal, bleed).frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .onChange(of: board == .heat && !settingsOpen && heatSections.contains(.comparison), initial: true) { _, comparing in
+                        if comparing { reader.scrollTo(HeatSection.comparison, anchor: .top) }
+                    }
                 }
                 .id("\(board.rawValue)-\(settingsOpen)")
             }
@@ -152,7 +162,7 @@ struct PopoverView: View {
         } else {
             switch board {
             case .heat:
-                UpdraftHeatBoard(monitor: monitor, open: Binding(get: { preview ? previewOpen : openSections }, set: { openSections = $0 }),
+                UpdraftHeatBoard(monitor: monitor, open: Binding(get: { heatSections }, set: { openSections = $0 }),
                                  visible: panelIsVisible) { storedBoard = .cpu }
             case .cpu: UpdraftCPUBoard(monitor: monitor)
             case .ram: UpdraftRAMBoard(monitor: monitor)

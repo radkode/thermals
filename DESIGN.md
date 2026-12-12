@@ -208,7 +208,7 @@ A near-black ground, one ink at several opacities, and a color family for each b
 
 The insets are 14pt at the top and bottom and 20pt at the sides. From the top: the tabs and the Settings button, the board, an update row when there is one, and the footer under a hairline. A board starts with its number, then its side readings. HEAT's caption is centered between them.
 
-- **HEAT:** history, then fans, power source and today's peak. Next are the five busiest processes with their bars, with a link to CPU. Last come all sensors, heat episodes and the work session, which open in place.
+- **HEAT:** history, then fans, power source and today's peak. Next are the five busiest processes with their bars and a link to CPU. During a comparison, only the busiest process appears. Last come all sensors, heat episodes and the work session, which open in place.
 - **CPU:** the cores sit directly under the reading, so nothing else is in the bolt's path. History follows, then the five busiest processes and the unmeasured estimate.
 - **RAM:** history, the five kinds of memory, and up to ten apps.
 - **Settings:** replaces the board. It has the title and version, then one 40pt row per setting, with its notes underneath.
@@ -231,7 +231,7 @@ Depth comes from light in the field, not from surfaces. There are no cards, mate
 
 ## Shapes
 
-Bars are 5pt capsules, and cores are capsules 5pt tall and 6pt wide, or 4pt wide above 18 cores. Outlined buttons are capsules with a 28% ink border, or 60% on hover. A segmented control has an 8pt outer radius and 6pt options. The active Settings button has a 6pt radius. The history line is 1.6pt over a 5pt dark edge.
+Bars scale to the space between the name and value columns, including when a scrollbar narrows the board. Bars are 5pt capsules, and cores are capsules 5pt tall and 6pt wide, or 4pt wide above 18 cores. Outlined buttons are capsules with a 28% ink border, or 60% on hover. A segmented control has an 8pt outer radius and 6pt options. The active Settings button has a 6pt radius. The history line is 1.6pt over a 5pt dark edge.
 
 ## Components
 
@@ -255,7 +255,7 @@ A name on the left and a value on the right. Bar rows have a centered bar betwee
 Running now lists the five busiest processes, as a percentage of one core. Until a sample arrives, it shows the last process known to be busy if that is under 45 seconds old, or else says Sampling. Process samples over 45 seconds old are hidden. Activity never claims to be the cause of the heat.
 
 ### Records
-All sensors, heat episodes and the work session with its receipt. Only CPU die sensors use heat bands. A receipt is selectable plain text without process names, and is copied only on request. Copy feedback is visible and announced. The comparison aligns the two runs side by side and emphasizes their difference. While recording, a dot breathes with the popover's one-second clock. It stays still under Reduce Motion or while the popover is closed.
+All sensors, heat episodes and the work session with its receipt. Only CPU die sensors use heat bands. A receipt is selectable plain text without process names, and is copied only on request. Copy feedback is visible and announced. The comparison opens in view and summarizes the elapsed and pressure times above the two runs. When coverage is insufficient, show the limitation in place of the summary. While recording, a dot breathes with the popover's one-second clock. It stays still under Reduce Motion or while the popover is closed.
 
 ### Tabs, Footer and Update Row
 The tabs are Heat, CPU and Memory (Cmd-1 to Cmd-3). Each has an SF Symbol. A 2pt underline marks the active board, even when another tab is hovered. The gear opens and closes Settings (Cmd-comma). Back to readings returns to the same board. Escape leaves Settings first, then closes the popover. The footer shows how old the reading is, adds Retry when it is stale, and has Quit (Cmd-Q). When an update is ready, a row above the footer names its version and offers Install. The install itself uses Sparkle's own window.

@@ -143,8 +143,10 @@ struct UpdraftHeatBoard: View {
 
     private var running: some View {
         let running = Updraft.RunningProcesses(monitor.processes, state: monitor.processState, activity: monitor.heatActivity, at: now)
+        let comparing = open.contains(.comparison)
+        let rows = comparing ? 1 : Updraft.RunningProcesses.limit
         return VStack(alignment: .leading, spacing: 0) {
-            UpdraftHeading(title: "Running now") {
+            UpdraftHeading(title: comparing ? "Top process" : "Running now") {
                 if case .ranked = running { UpdraftCoreScale() }
                 Hover { hovering in
                     Button(action: inspectCPU) {
@@ -161,11 +163,11 @@ struct UpdraftHeatBoard: View {
                     .accessibilityLabel("Inspect current CPU activity")
                 }
             }
-            // Room for every row, so the popover keeps its height while the first sample is taken.
+            // Keep the comparison still while the process list updates.
             VStack(spacing: 0) {
                 switch running {
                 case let .ranked(processes):
-                    ForEach(processes) { processRow($0) }
+                    ForEach(processes.prefix(rows)) { processRow($0) }
                 case let .message(message):
                     HStack(spacing: 0) {
                         Text(message).ink(.tertiary).calm(.names)
@@ -177,7 +179,7 @@ struct UpdraftHeatBoard: View {
                 }
             }
             .font(Updraft.font(.body))
-            .frame(height: UpdraftBarRow.height * CGFloat(Updraft.RunningProcesses.limit), alignment: .top)
+            .frame(height: UpdraftBarRow.height * CGFloat(rows), alignment: .top)
             .animation(reduceMotion ? nil : Updraft.settle, value: running)
         }
         .help("Percent of one CPU core, so a busy app can pass 100%. Rows are smoothed. Activity does not prove the source of all heat.")
@@ -272,6 +274,7 @@ struct UpdraftHeatBoard: View {
                         UpdraftDisclosure(name: "Compare sessions", value: "Last two", isOpen: isOpen(.comparison)) {
                             UpdraftSessionComparison(comparison: SessionComparison(previous: previous, latest: last))
                         }
+                        .id(HeatSection.comparison)
                     }
                 }
             }
