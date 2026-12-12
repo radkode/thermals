@@ -49,7 +49,7 @@ struct UpdraftHeatBoard: View {
             reading
             readings.padding(.top, 6).padding(.bottom, 10)
             UpdraftHistory(
-                values: hour.wrappedValue ? monitor.temperatureHour.peaks : monitor.history,
+                values: hour.wrappedValue ? monitor.temperatureHour.peaks(endingAt: stale ? now : nil) : monitor.history,
                 state: monitor.temperatureState,
                 name: "Temperature",
                 ramp: Updraft.heat,

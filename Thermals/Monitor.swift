@@ -125,6 +125,7 @@ final class Monitor {
     @ObservationIgnored private var previousTicks: [CPUTicks]?
     /// Live monitors only; previews and snapshots never notify.
     @ObservationIgnored private var heatAlerts: HeatAlerts?
+    @ObservationIgnored private var cooldownGeneration = 0
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var processTask: Task<Void, Never>?
     /// Bumped whenever sampling starts or stops, so a snapshot from before the change is dropped.
@@ -266,13 +267,17 @@ final class Monitor {
         await task.value
     }
 
-    func requestCooldown(for id: HeatEpisode.ID) {
-        guard heatAlerts != nil, temperatureState.isCurrent(at: .now, interval: rate.seconds) else { return }
+    func requestCooldown(for id: HeatEpisode.ID, authorize: () async -> Bool) async {
+        guard heatAlerts != nil, episodes.current?.id == id, temperatureState.isCurrent(at: .now, interval: rate.seconds) else { return }
+        let generation = cooldownGeneration
+        guard await authorize(), generation == cooldownGeneration,
+              temperatureState.isCurrent(at: .now, interval: rate.seconds) else { return }
         cooldown.arm(for: id, in: episodes)
     }
 
     func cancelCooldown() {
-        cooldown.cancel()
+        cooldownGeneration += 1
+        if cooldown.episodeID != nil { cooldown.cancel() }
         heatAlerts?.cancelCooldownDelivery()
     }
 
@@ -344,10 +349,9 @@ final class Monitor {
                              systemWatts: systemPower, gpuWatts: gpuPower, activity: heatActivity,
                              source: selectedTemperature?.source, elapsed: elapsed, interrupted: resumed, observationSeconds: sample.elapsed,
                              recoveryIsFresh: continuous)
-            if cooldown.episodeID != nil {
-                let fresh = continuous && temperatureState.isCurrent(at: .now, interval: rate.seconds)
-                if cooldown.observe(episodes, fresh: fresh) { heatAlerts?.sendCooldown() }
-            }
+            let fresh = continuous && temperatureState.isCurrent(at: .now, interval: rate.seconds)
+            if !fresh { cancelCooldown() }
+            else if cooldown.episodeID != nil, cooldown.observe(episodes, fresh: fresh) { heatAlerts?.sendCooldown() }
             if episodes != previous { saveEpisodes() }
         }
         coreNames = CoreLayout.names(for: sample.cores)

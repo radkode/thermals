@@ -10,9 +10,10 @@ struct TemperatureHour {
     private var sleepSegment: Int?
     private var run = 0
 
-    var peaks: [TimedValue] {
+    func peaks(endingAt end: Date? = nil) -> [TimedValue] {
         var result: [TimedValue] = []
         for reading in candidates {
+            if let end, !(0...Self.window).contains(end.timeIntervalSince(reading.date)) { continue }
             if let previous = result.last, sameBucket(previous, reading) { continue }
             result.append(reading)
         }

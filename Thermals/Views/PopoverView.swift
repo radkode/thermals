@@ -183,7 +183,7 @@ struct PopoverView: View {
                 UpdraftHeatBoard(monitor: monitor, open: heatSections, visible: panelIsVisible,
                                  historyPage: $historyPage, hour: $showsHour, notification: notification,
                                  notificationFailed: notificationError, requesting: requestingNotifications,
-                                 requestCooldown: { id in Task { await requestNotifications(for: id) } },
+                                 requestCooldown: { id in Task { await monitor.requestCooldown(for: id, authorize: requestNotifications) } },
                                  inspectCPU: { storedBoard = .cpu })
             case .cpu: UpdraftCPUBoard(monitor: monitor)
             case .ram: UpdraftRAMBoard(monitor: monitor)
@@ -215,8 +215,9 @@ struct PopoverView: View {
         )
     }
 
-    private func requestNotifications(for episode: HeatEpisode.ID? = nil) async {
-        guard !preview, !requestingNotifications else { return }
+    @discardableResult
+    private func requestNotifications() async -> Bool {
+        guard !preview, !requestingNotifications else { return false }
         requestingNotifications = true
         defer { requestingNotifications = false }
         notificationError = false
@@ -225,7 +226,7 @@ struct PopoverView: View {
             catch { notificationError = true }
         }
         await refreshPermissions()
-        if let episode, notificationAccess == .allowed { monitor.requestCooldown(for: episode) }
+        return notificationAccess == .allowed
     }
 
     private func refreshPermissions() async {
