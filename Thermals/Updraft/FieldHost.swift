@@ -50,20 +50,23 @@ struct FieldShape: Equatable {
 
     /// `fraction` of the way to `target`. A new source grows where it stands and a lost one fades where it stood.
     func eased(toward target: FieldShape, by fraction: Double) -> FieldShape {
-        var result = FieldShape(kind: kind, level: level + (target.level - level) * fraction,
-                                vigor: vigor + (target.vigor - vigor) * fraction,
-                                mist: mist + (target.mist - mist) * fraction, sources: [], tank: target.tank)
-        for start in stride(from: 0, to: max(sources.count, target.sources.count), by: 4) {
-            let from = start < sources.count ? Array(sources[start..<start + 4]) : target.sources[start..<start + 3] + [0]
-            let to = start < target.sources.count ? Array(target.sources[start..<start + 4]) : sources[start..<start + 3] + [0]
-            let next = zip(from, to).map { $0 + ($1 - $0) * Float(fraction) }
-            result.sources += next
+        let t = Float(fraction)
+        let shared = min(sources.count, target.sources.count)
+        var next = sources.count > target.sources.count ? sources : target.sources
+        for i in 0..<shared {
+            next[i] = sources[i] + (target.sources[i] - sources[i]) * t
+        }
+        // Keep unmatched geometry in place and ease only the weight of each four-float source.
+        for i in stride(from: shared + 3, to: next.count, by: 4) {
+            next[i] = i < sources.count ? next[i] - next[i] * t : next[i] * t
         }
         // Only from the end, so the sources that remain keep their places.
-        while result.sources.count > target.sources.count, result.sources[result.sources.count - 1] < 0.005 {
-            result.sources.removeLast(4)
+        while next.count > target.sources.count, next[next.count - 1] < 0.005 {
+            next.removeLast(4)
         }
-        return result
+        return FieldShape(kind: kind, level: level + (target.level - level) * fraction,
+                          vigor: vigor + (target.vigor - vigor) * fraction,
+                          mist: mist + (target.mist - mist) * fraction, sources: next, tank: target.tank)
     }
 }
 

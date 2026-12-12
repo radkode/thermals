@@ -34,10 +34,25 @@ enum PreviewMonitors {
                        powerSource: PowerSourceReading(state: .charging, adapterWatts: 96), sampledAt: referenceDate)
     }
 
-    static func sessionReceipt(recording: Bool = false, comparison: Bool = false) -> Monitor {
+    static func sessionReceipt(recording: Bool = false, comparison: Bool = false, history: Bool = false) -> Monitor {
         let source = recordedHeat()
         var sessions = ThermalSessions()
-        if comparison {
+        if history {
+            let names = ["Archive release", "Export 4K video", "Run unit tests", "Index workspace",
+                         "Build with 2 jobs", "", "Render preview", "Clean build"]
+            for (index, name) in names.enumerated() {
+                let start = referenceDate.addingTimeInterval(-Double(names.count - index) * 3_600)
+                sessions.start(at: start)
+                for step in 0...12 {
+                    sessions.observe(at: start.addingTimeInterval(Double(step * (index + 9))),
+                                     celsius: name.isEmpty ? nil : Double(50 + index + step * 3),
+                                     pressure: .nominal, watts: 34, source: .die, power: .battery)
+                }
+                sessions.finish(interrupted: index == 6)
+                sessions.labelLast(name)
+            }
+        }
+        if comparison || history {
             sessions.start(at: referenceDate.addingTimeInterval(-600))
             for seconds in stride(from: -600.0, through: -450, by: 10) {
                 sessions.observe(at: referenceDate.addingTimeInterval(seconds), celsius: seconds == -600 ? 52 : 85,
@@ -52,7 +67,7 @@ enum PreviewMonitors {
                              pressure: seconds < -60 ? .serious : .nominal, watts: 45, source: .die, power: .charging)
         }
         if !recording { sessions.finish() }
-        if comparison { sessions.labelLast("Build with 8 jobs") }
+        if comparison || history { sessions.labelLast("Build with 8 jobs") }
         return Monitor(sensors: source.sensors, cpuLoad: source.cpuLoad, thermalState: .nominal,
                        history: source.history, fans: source.fans, systemPower: 45, gpuPower: 10,
                        dailyPeak: source.dailyPeak, heatActivity: source.heatActivity, episodes: source.episodes,

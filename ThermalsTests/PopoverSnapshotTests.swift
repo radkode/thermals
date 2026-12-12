@@ -69,9 +69,15 @@ struct PopoverSnapshotTests {
         window.isReleasedWhenClosed = false
         window.contentView = host
         defer { window.close() }
+        let pair = PreviewMonitors.sessionReceipt(comparison: true)
+        let history = PreviewMonitors.sessionReceipt(history: true)
         let cases: [(monitor: Monitor, board: BoardKind, open: Set<HeatSection>, height: CGFloat, needsScroll: Bool)] = [
+            (pair, .heat, [], 736, false),
+            (pair, .heat, [.comparison], 736, true),
+            (history, .heat, [], 736, false),
+            (history, .heat, [.receipt], 736, true),
             (PreviewMonitors.burning(), .heat, Self.everything, 736, true),
-            (PreviewMonitors.sessionReceipt(comparison: true), .heat, [.comparison], 736, true),
+            (pair, .heat, [.comparison], 736, true),
             (PreviewMonitors.hot(), .heat, [], 736, false),
             (PreviewMonitors.hot(), .cpu, [], 736, false),
             (PreviewMonitors.largeMachine(), .cpu, [], 736, false),
@@ -91,6 +97,18 @@ struct PopoverSnapshotTests {
                 let scroll = try #require(scrolls.first)
                 let document = try #require(scroll.documentView)
                 #expect(document.frame.height > scroll.contentView.bounds.height)
+                if open.contains(.comparison) || open == [.receipt] {
+                    #expect(abs(scroll.documentVisibleRect.maxY - document.bounds.maxY) <= 1,
+                            "Opening history or comparison should bring the results into view")
+                    document.scroll(NSPoint(x: 0, y: 80))
+                    let position = scroll.documentVisibleRect.minY
+                    #expect(abs(position - 80) <= 1)
+                    host.rootView = PopoverView(monitor: monitor, pinnedBoard: board, previewOpen: open,
+                                                previewHeight: height, previewDate: PreviewMonitors.referenceDate.addingTimeInterval(1))
+                    host.layoutSubtreeIfNeeded()
+                    try await Task.sleep(for: .milliseconds(100))
+                    #expect(abs(scroll.documentVisibleRect.minY - position) <= 1, "The clock must not pull the reader back down")
+                }
             }
         }
         host.rootView = PopoverView(monitor: PreviewMonitors.hot(), pinnedBoard: .heat, previewSettings: true, previewHeight: 736)
@@ -155,6 +173,22 @@ struct PopoverSnapshotTests {
         let monitor = PreviewMonitors.sessionReceipt()
         let controller = NSHostingController(rootView: PopoverView(monitor: monitor, pinnedBoard: .heat,
                                                                    previewOpen: [.receipt], previewHeight: 1200))
+        try await editWorkload("4 jobs", in: controller)
+        #expect(monitor.sessions.last?.workload == "4 jobs")
+    }
+
+    @Test func editingAnEarlierReceiptLeavesTheLatestAlone() async throws {
+        let monitor = PreviewMonitors.sessionReceipt(history: true)
+        let latest = try #require(monitor.sessions.last)
+        let earlier = try #require(monitor.sessions.history.first { $0.workload == nil })
+        let controller = NSHostingController(rootView: UpdraftSessionHistory(monitor: monitor, page: .constant(.receipt(earlier.id)))
+            .frame(width: 344))
+        try await editWorkload("Older run", in: controller)
+        #expect(monitor.sessions.history.first { $0.id == earlier.id }?.workload == "Older run")
+        #expect(monitor.sessions.last == latest)
+    }
+
+    private func editWorkload(_ name: String, in controller: NSViewController) async throws {
         let window = NSWindow(contentViewController: controller)
         window.isReleasedWhenClosed = false
         defer { window.close() }
@@ -168,10 +202,9 @@ struct PopoverSnapshotTests {
         let input = try #require(field(in: controller.view))
         #expect(window.makeFirstResponder(input))
         let editor = try #require(input.currentEditor() as? NSTextView)
-        editor.insertText("4 jobs", replacementRange: editor.selectedRange())
+        editor.insertText(name, replacementRange: editor.selectedRange())
         window.makeFirstResponder(nil)
         try await Task.sleep(for: .milliseconds(100))
-        #expect(monitor.sessions.last?.workload == "4 jobs")
     }
 
     private func scrollViews(in view: NSView) -> [NSScrollView] {
@@ -188,7 +221,13 @@ struct PopoverSnapshotTests {
 
     /// The content is 360 points wide; persistent scrollbars take 16 of them.
     @Test func boardsFitWithPersistentScrollbars() throws {
+        let history = PreviewMonitors.sessionReceipt(history: true)
+        let earlier = try #require(history.sessions.history.last)
+        history.labelSession(id: earlier.id, String(repeating: "Wide workload ", count: 5))
         let boards: [(String, AnyView)] = [
+            ("session-history", AnyView(UpdraftSessionHistory(monitor: history, page: .constant(.list)))),
+            ("older-receipt", AnyView(UpdraftSessionHistory(monitor: history, page: .constant(.receipt(earlier.id))))),
+            ("older-comparison", AnyView(UpdraftSessionHistory(monitor: history, page: .constant(.comparison(earlier.id))))),
             ("heat", AnyView(UpdraftHeatBoard(monitor: PreviewMonitors.burning(), open: .constant(Self.everything)))),
             ("session-comparison", AnyView(UpdraftHeatBoard(monitor: PreviewMonitors.sessionReceipt(comparison: true), open: .constant([.comparison])))),
             ("heat-long-names", AnyView(UpdraftHeatBoard(monitor: PreviewMonitors.largeMachine(), open: .constant([.sensors])))),
@@ -221,6 +260,7 @@ struct PopoverSnapshotTests {
             ("burning", PreviewMonitors.burning(), .heat),
             ("sections-open", PreviewMonitors.burning(), .heat),
             ("session-receipt", PreviewMonitors.sessionReceipt(), .heat),
+            ("session-history", PreviewMonitors.sessionReceipt(history: true), .heat),
             ("compare-sessions", PreviewMonitors.sessionReceipt(comparison: true), .heat),
             ("session-recording", PreviewMonitors.sessionReceipt(recording: true), .heat),
             ("no-sensors", PreviewMonitors.noSensors(), .heat),
@@ -235,6 +275,7 @@ struct PopoverSnapshotTests {
             ("update-available", PreviewMonitors.cool(), .heat),
             ("login-error", PreviewMonitors.cool(), .heat),
             ("settings", PreviewMonitors.cool(), .heat),
+            ("settings-fahrenheit", PreviewMonitors.cool(), .heat),
             ("settings-denied", PreviewMonitors.cool(), .heat),
             ("settings-permission-needed", PreviewMonitors.cool(), .heat),
             ("settings-off", PreviewMonitors.cool(), .heat),
@@ -254,7 +295,13 @@ struct PopoverSnapshotTests {
         ]
         for (name, monitor, board) in states {
             let unit: TemperatureUnit = name.hasSuffix("fahrenheit") ? .fahrenheit : .celsius
-            let height: CGFloat = name == "compact" ? 520 : ["sections-open", "compare-sessions"].contains(name) ? 2000 : 768
+            let open: Set<HeatSection> = switch name {
+            case "sections-open": Self.everything
+            case "compare-sessions": [.comparison]
+            case "session-history": [.receipt]
+            default: []
+            }
+            let height: CGFloat = name == "compact" ? 520 : open.isEmpty ? 768 : 2000
             let view = PopoverView(
                 monitor: monitor, updater: name.hasPrefix("update") ? Updater(previewing: "0.3.3") : nil,
                 pinnedBoard: board, pinnedUnit: unit, previewLoginError: name == "login-error",
@@ -262,7 +309,7 @@ struct PopoverSnapshotTests {
                 previewLoginPending: name == "login-pending",
                 previewNotification: name.hasPrefix("settings-denied") ? .denied : name.hasPrefix("settings-permission-needed") ? .notRequested : .allowed,
                 previewAlerts: name.hasSuffix("-off") ? .off : .on,
-                previewOpen: name == "sections-open" ? Self.everything : name == "compare-sessions" ? [.comparison] : [],
+                previewOpen: open,
                 previewHeight: height
             ).environment(\.snapshotRendering, true)
             let renderer = ImageRenderer(content: view)

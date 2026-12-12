@@ -27,6 +27,14 @@ struct HeatAlertTriggerTests {
         #expect(run(&trigger, celsius: 85, from: 0, to: 120) == [30])
     }
 
+    @Test func eligibilityUsesRoundedCelsiusEvenWhenFahrenheitLooksTheSame() {
+        for (celsius, fires) in [(84.49, false), (84.5, true), (84.51, true), (84.6, true)] {
+            var trigger = HeatAlertTrigger()
+            #expect(Format.temperature(celsius, unit: .fahrenheit) == "184°F")
+            #expect(run(&trigger, celsius: celsius, state: .nominal, from: 0, to: 30) == (fires ? [30.0] : []))
+        }
+    }
+
     @Test func aSpikeShorterThanTheSustainWindowStaysQuiet() {
         var trigger = HeatAlertTrigger()
         #expect(run(&trigger, celsius: 95, from: 0, to: 24).isEmpty)

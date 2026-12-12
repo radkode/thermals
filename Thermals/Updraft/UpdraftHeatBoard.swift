@@ -1,8 +1,18 @@
-import Accessibility
 import SwiftUI
 
 /// The parts of HEAT that open in place.
 enum HeatSection: Hashable { case sensors, episodes, receipt, comparison }
+
+extension Set where Element == HeatSection {
+    func showsComparison(for sessions: ThermalSessions) -> Bool {
+        contains(.comparison) && sessions.current == nil && sessions.previous != nil
+    }
+
+    func sessionSection(for sessions: ThermalSessions) -> HeatSection? {
+        if showsComparison(for: sessions) { return .comparison }
+        return contains(.receipt) && sessions.current == nil && sessions.last != nil ? .receipt : nil
+    }
+}
 
 /// The die temperature above a plume that rises from the busiest processes.
 struct UpdraftHeatBoard: View {
@@ -10,9 +20,9 @@ struct UpdraftHeatBoard: View {
     @Binding var open: Set<HeatSection>
     /// Whether the popover is on screen, so nothing animates while it is closed.
     var visible = true
+    var historyPage: Binding<SessionHistoryPage> = .constant(.list)
     var inspectCPU: () -> Void = {}
 
-    @State private var copyFeedback: String?
     @Environment(\.temperatureUnit) private var unit
     @Environment(\.readingDate) private var now
     @Environment(\.sampleInterval) private var interval
@@ -50,8 +60,6 @@ struct UpdraftHeatBoard: View {
             running
             records.padding(.top, 10)
         }
-        .onChange(of: monitor.sessions.last) { _, _ in copyFeedback = nil }
-        .onChange(of: unit) { _, _ in copyFeedback = nil }
     }
 
     // MARK: Reading
@@ -143,8 +151,10 @@ struct UpdraftHeatBoard: View {
 
     private var running: some View {
         let running = Updraft.RunningProcesses(monitor.processes, state: monitor.processState, activity: monitor.heatActivity, at: now)
+        let compact = open.sessionSection(for: monitor.sessions) != nil
+        let rows = compact ? 1 : Updraft.RunningProcesses.limit
         return VStack(alignment: .leading, spacing: 0) {
-            UpdraftHeading(title: "Running now") {
+            UpdraftHeading(title: compact ? "Top process" : "Running now") {
                 if case .ranked = running { UpdraftCoreScale() }
                 Hover { hovering in
                     Button(action: inspectCPU) {
@@ -161,11 +171,11 @@ struct UpdraftHeatBoard: View {
                     .accessibilityLabel("Inspect current CPU activity")
                 }
             }
-            // Room for every row, so the popover keeps its height while the first sample is taken.
+            // Keep the open session still while the process list updates.
             VStack(spacing: 0) {
                 switch running {
                 case let .ranked(processes):
-                    ForEach(processes) { processRow($0) }
+                    ForEach(processes.prefix(rows)) { processRow($0) }
                 case let .message(message):
                     HStack(spacing: 0) {
                         Text(message).ink(.tertiary).calm(.names)
@@ -177,7 +187,7 @@ struct UpdraftHeatBoard: View {
                 }
             }
             .font(Updraft.font(.body))
-            .frame(height: UpdraftBarRow.height * CGFloat(Updraft.RunningProcesses.limit), alignment: .top)
+            .frame(height: UpdraftBarRow.height * CGFloat(rows), alignment: .top)
             .animation(reduceMotion ? nil : Updraft.settle, value: running)
         }
         .help("Percent of one CPU core, so a busy app can pass 100%. Rows are smoothed. Activity does not prove the source of all heat.")
@@ -206,7 +216,13 @@ struct UpdraftHeatBoard: View {
     }
 
     private func isOpen(_ section: HeatSection) -> Binding<Bool> {
-        Binding(get: { open.contains(section) }, set: { if $0 { open.insert(section) } else { open.remove(section) } })
+        Binding(get: { open.contains(section) }, set: { expanded in
+            if section == .receipt || section == .comparison {
+                historyPage.wrappedValue = .list
+                open.subtract([.receipt, .comparison])
+            }
+            if expanded { open.insert(section) } else { open.remove(section) }
+        })
     }
 
     private var sensors: some View {
@@ -258,20 +274,22 @@ struct UpdraftHeatBoard: View {
                     UpdraftPill(title: "Start", accessibilityName: "Start a thermal session for a build or render") { Task { await monitor.startSession() } }
                 }
                 if let last = monitor.sessions.last {
+                    let multiple = monitor.sessions.previous != nil
                     UpdraftDisclosure(
-                        name: "Last session",
-                        value: "\(Format.duration(last.duration)) · peak \(last.peak.map { Format.temperature($0, unit: unit) } ?? "unavailable")",
+                        name: multiple ? "Session history" : "Last session",
+                        value: multiple ? "\(monitor.sessions.history.count) saved" :
+                            "\(Format.duration(last.duration)) · peak \(last.peak.map { Format.temperature($0, unit: unit) } ?? "unavailable")",
                         isOpen: isOpen(.receipt)
                     ) {
-                        receipt(last)
-                        if monitor.sessions.previous == nil {
-                            UpdraftNote("Let the Mac settle, then record the same workload again to compare the two sessions.")
-                        }
+                        UpdraftSessionHistory(monitor: monitor, page: historyPage)
+                            .id(visible)
                     }
+                    .id(HeatSection.receipt)
                     if let previous = monitor.sessions.previous {
                         UpdraftDisclosure(name: "Compare sessions", value: "Last two", isOpen: isOpen(.comparison)) {
                             UpdraftSessionComparison(comparison: SessionComparison(previous: previous, latest: last))
                         }
+                        .id(HeatSection.comparison)
                     }
                 }
             }
@@ -289,38 +307,6 @@ struct UpdraftHeatBoard: View {
             .opacity(bright ? 1 : 0.25)
             .animation(still ? nil : .easeInOut(duration: 0.8), value: bright)
             .accessibilityHidden(true)
-    }
-
-    private func receipt(_ session: ThermalSession) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            TextField("Workload (optional)", text: Binding(
-                get: { monitor.sessions.last?.workload ?? "" },
-                set: { monitor.labelLastSession($0) }
-            ))
-            .accessibilityLabel("Workload label for the latest session")
-            .help("A local label for comparison, such as Build with 4 jobs. Copied receipts omit it.")
-            Text(session.receipt(unit: unit))
-                .font(.system(size: Updraft.TypeSize.label.rawValue, design: .monospaced))
-                .ink(.secondary)
-                .textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 8) {
-                Text(copyFeedback ?? "Omits process and workload names.")
-                    .font(Updraft.font(.label))
-                    .ink(copyFeedback == nil ? .tertiary : .primary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-                UpdraftPill(title: "Copy receipt", accessibilityName: "Copy the session receipt") {
-                    let message = session.copyReceipt(unit: unit) ? "Receipt copied." : "Copy failed. Retry or select the text."
-                    copyFeedback = message
-                    AccessibilityNotification.Announcement(message).post()
-                }
-            }
-        }
-        .onDisappear { copyFeedback = nil }
-        .padding(.leading, 14)
-        .padding(.top, 4)
-        .padding(.bottom, 6)
     }
 }
 

@@ -29,6 +29,8 @@ Keep the reducers separate. A daily peak rolls over by local calendar day and ma
 
 `UserDefaults` stores bounded Codable records locally. Relaunch finishes and saves an active episode or session at its last observation. Existing keys and encodings remain compatible. Apple applies changes to the defaults object immediately and flushes to disk asynchronously. If a future feature needs high-volume history, crash-durable transactions or querying, it should define a retention and migration contract before introducing a separate store. [Apple UserDefaults documentation](https://developer.apple.com/documentation/foundation/userdefaults)
 
+Work sessions keep the existing `thermalSessions` key with `current`, `last` and `previous`. An optional `older` array adds up to eight completed runs. Completion order determines the latest ten even if the clock moves backwards. Each recording has a UUID so renaming or deleting a run with a repeated timestamp affects only that run. The first load assigns missing IDs and saves them along with any interrupted recording. The active recording occupies a history slot only on completion.
+
 ## Native presentation
 
 AppKit owns the persistent status item, transient popover, activation and Carbon shortcut. SwiftUI owns the boards, visibility-scoped age display and sampling demand. The menu freshness timer can update accessibility and tooltip text while reusing unchanged image pixels. The field sits behind the layout alternatives, runs at up to 30 fps only while visible, and holds still for Reduce Motion, stale readings and deterministic snapshots. [StatusItemController](../Thermals/StatusItemController.swift) · [PopoverView](../Thermals/Views/PopoverView.swift) · [FieldHost](../Thermals/Updraft/FieldHost.swift)

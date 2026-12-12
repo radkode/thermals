@@ -104,7 +104,7 @@ extension ThermalSessionTests {
         return run
     }
 
-    @Test func upgradesOldReceiptsAndKeepsOnlyTheTwoMostRecent() throws {
+    @Test func upgradesOldReceiptsAndKeepsTheirIdentityAcrossRelaunch() throws {
         let receipt = """
         {"last":{"startedAt":0,"lastObservedAt":10,"endedAt":10,"interrupted":false,"hasGaps":false,
         "peak":60,"peakSource":"die","observedSeconds":10,"pressureSeconds":0,"energyWh":0,
@@ -128,7 +128,52 @@ extension ThermalSessionTests {
         sessions.finish()
         #expect(sessions.previous == first && sessions.last?.interrupted == true)
         #expect(sessions.previous?.workload == "4 jobs")
+        #expect(sessions.history.count == 3 && sessions.history.last == legacy)
         #expect(!first.receipt(unit: .celsius).contains("4 jobs"))
+    }
+
+    @Test func historyKeepsTenFinishedRunsInCompletionOrderAcrossClockChanges() throws {
+        var sessions = ThermalSessions()
+        for number in 1...12 {
+            sessions.start(at: start.addingTimeInterval(-Double(number / 2)))
+            sessions.finish()
+            sessions.labelLast("Run \(number)")
+        }
+        let expected = (3...12).reversed().map { "Run \($0)" }
+        #expect(sessions.history.compactMap(\.workload) == expected)
+        #expect(Set(sessions.history.map(\.id)).count == 10)
+        let before = sessions.history
+        sessions.start(at: start)
+        #expect(sessions.history == before)
+        let data = try JSONEncoder().encode(sessions)
+        var restored = try JSONDecoder().decode(ThermalSessions.self, from: data)
+        #expect(restored == sessions)
+        restored.finish(interrupted: true)
+        #expect(restored.history.dropFirst().elementsEqual(before.prefix(9)))
+        #expect(restored.last?.id == sessions.current?.id && restored.last?.interrupted == true)
+    }
+
+    @Test func historyEditsOnlyTheSelectedRunWithIdenticalDates() throws {
+        var sessions = ThermalSessions()
+        for _ in 0..<3 {
+            sessions.start(at: start)
+            sessions.finish()
+        }
+        let latest = try #require(sessions.last)
+        let previous = try #require(sessions.previous)
+        let oldest = try #require(sessions.history.last)
+        sessions.start(at: start)
+        let active = try #require(sessions.current)
+        sessions.label(id: oldest.id, String(repeating: "x", count: 70))
+        #expect(sessions.history.last?.workload == String(repeating: "x", count: 60))
+        sessions.label(id: oldest.id, "")
+        #expect(sessions.history == [latest, previous, oldest])
+        sessions.remove(id: previous.id)
+        #expect(sessions.previous == oldest)
+        sessions.remove(id: latest.id)
+        #expect(sessions.last == oldest && sessions.previous == nil)
+        sessions.remove(id: oldest.id)
+        #expect(sessions.history.isEmpty && sessions.current == active)
     }
 
     @Test func comparesOnlyCoveredMetricsInDisplayUnits() {
@@ -140,6 +185,7 @@ extension ThermalSessionTests {
         #expect(pair.change(for: .elapsed, unit: .celsius) == "0s")
         #expect(pair.change(for: .energy, unit: .celsius) == "−0.10 Wh")
         #expect(pair.change(for: .pressure, unit: .celsius) == "−20s")
+        #expect(pair.summary == "The latest run took about the same time and logged 20s less under serious or critical pressure.")
         second.powerSeconds = 17.99
         #expect(SessionComparison(previous: first, latest: second).change(for: .energy, unit: .celsius) == nil)
         second.powerSeconds = 18
@@ -152,6 +198,42 @@ extension ThermalSessionTests {
         #expect(SessionComparison.Metric.allCases.allSatisfy {
             SessionComparison(previous: first, latest: second).change(for: $0, unit: .celsius) == nil
         })
+    }
+
+    @Test func comparisonSummarizesElapsedAndPressureChanges() {
+        var first = recorded(85)
+        first.elapsedSeconds = 150
+        first.observedSeconds = 150
+        first.pressureSeconds = 0
+        var second = recorded(93, power: nil)
+        second.elapsedSeconds = 120
+        second.observedSeconds = 108
+        second.pressureSeconds = 50
+        #expect(SessionComparison(previous: first, latest: second).summary ==
+                "The latest run took 30s less but logged 50s more under serious or critical pressure.")
+        #expect(SessionComparison(previous: second, latest: first).summary ==
+                "The latest run took 30s more but logged 50s less under serious or critical pressure.")
+
+        second.pressureSeconds = 0
+        #expect(SessionComparison(previous: first, latest: second).summary ==
+                "The latest run took 30s less and logged about the same time under serious or critical pressure.")
+        first.pressureSeconds = 10
+        #expect(SessionComparison(previous: first, latest: second).summary ==
+                "The latest run took 30s less and logged 10s less under serious or critical pressure.")
+    }
+
+    @Test func comparisonSummaryExplainsMissingCoverage() {
+        let first = recorded(60)
+        var second = recorded(65)
+        second.pressureSeconds = 0
+        for observed in [0.0, 17.99] {
+            second.observedSeconds = observed
+            #expect(SessionComparison(previous: first, latest: second).summary == "Less than 90% of a session was observed.")
+        }
+        second.elapsedSeconds = 0
+        #expect(SessionComparison(previous: first, latest: second).summary == "A recording has no elapsed time.")
+        second.interrupted = true
+        #expect(SessionComparison(previous: second, latest: first).summary == "A recording was interrupted.")
     }
 
     @Test func missingOrMixedTemperatureNeverProducesAPeakChange() {
@@ -193,6 +275,7 @@ extension ThermalSessionTests {
                      SessionComparison(previous: after, latest: before)] {
             #expect(pair.change(for: .elapsed, unit: .celsius) == "0s")
             #expect(pair.change(for: .pressure, unit: .celsius) == "0s")
+            #expect(pair.summary == "Elapsed time and time under serious or critical pressure were unchanged to the nearest second.")
             #expect(pair.change(for: .peak, unit: .celsius) == "0°C")
             #expect(pair.change(for: .energy, unit: .celsius) == "0.00 Wh")
         }

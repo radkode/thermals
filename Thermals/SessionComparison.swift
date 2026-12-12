@@ -51,12 +51,31 @@ struct SessionComparison {
         return nil
     }
 
-    func change(for metric: Metric, unit: TemperatureUnit) -> String? {
+    private func delta(for metric: Metric, unit: TemperatureUnit = .celsius) -> Double? {
         guard limitation(for: metric) == nil, let before = metric.value(in: previous, unit: unit),
               let after = metric.value(in: latest, unit: unit) else { return nil }
         let scale = metric == .energy ? 100.0 : 1.0
-        let change = ((after - before) * scale).rounded() / scale
+        return ((after - before) * scale).rounded() / scale
+    }
+
+    func change(for metric: Metric, unit: TemperatureUnit) -> String? {
+        guard let change = delta(for: metric, unit: unit) else { return nil }
         let sign = change > 0 ? "+" : change < 0 ? "−" : ""
         return sign + metric.format(abs(change), unit: unit)
+    }
+
+    var summary: String? {
+        guard let elapsed = delta(for: .elapsed), let pressure = delta(for: .pressure) else {
+            return limitation(for: .pressure)
+        }
+        if elapsed == 0 && pressure == 0 {
+            return "Elapsed time and time under serious or critical pressure were unchanged to the nearest second."
+        }
+        func difference(_ seconds: Double) -> String {
+            if seconds == 0 { return "about the same time" }
+            return "\(Format.duration(abs(seconds))) \(seconds < 0 ? "less" : "more")"
+        }
+        let conjunction = elapsed * pressure < 0 ? "but" : "and"
+        return "The latest run took \(difference(elapsed)) \(conjunction) logged \(difference(pressure)) under serious or critical pressure."
     }
 }

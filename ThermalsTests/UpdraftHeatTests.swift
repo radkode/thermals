@@ -29,6 +29,8 @@ extension UpdraftTests {
             HeatState(name: "failed", monitor: PreviewMonitors.withoutTemperature(.failed), hasReading: false),
             HeatState(name: "nothing", monitor: PreviewMonitors.noSensors(), hasReading: false),
             HeatState(name: "recording", monitor: PreviewMonitors.burning(recording: true)),
+            HeatState(name: "comparison", monitor: PreviewMonitors.sessionReceipt(comparison: true), open: [.comparison], height: 2000),
+            HeatState(name: "session-history", monitor: PreviewMonitors.sessionReceipt(history: true), open: [.receipt], height: 2000),
             HeatState(name: "open", monitor: PreviewMonitors.burning(), open: [.sensors, .episodes, .receipt], height: 2000),
             HeatState(name: "update", monitor: PreviewMonitors.burning(), updater: Updater(previewing: "0.6.0")),
             HeatState(name: "critical", monitor: PreviewMonitors.lowTemperatureCritical()),
@@ -71,6 +73,38 @@ extension UpdraftTests {
                 "The plume must show before its causes are known")
     }
 
+    @Test func comparisonSelectionSurvivesOtherDisclosuresWhileRecording() {
+        var sessions = PreviewMonitors.sessionReceipt(comparison: true).sessions
+        var open: Set<HeatSection> = [.comparison]
+        #expect(open.showsComparison(for: sessions))
+        sessions.start(at: PreviewMonitors.referenceDate)
+        #expect(!open.showsComparison(for: sessions))
+        open.insert(.sensors)
+        sessions.finish()
+        #expect(open.showsComparison(for: sessions))
+        #expect(open.contains(.sensors))
+    }
+
+    @Test func comparisonKeepsOneProcessRowAcrossSamples() throws {
+        let now = PreviewMonitors.referenceDate
+        let sample = PreviewMonitors.sessionReceipt(comparison: true)
+        func height(_ processes: [ProcessLoad], _ state: ReadingState) throws -> Int {
+            let monitor = Monitor(sensors: sample.sensors, cpuLoad: sample.cpuLoad, thermalState: sample.thermalState,
+                                  history: sample.history, processes: processes, sessions: sample.sessions,
+                                  sampledAt: now, processState: state)
+            return try render(popover(monitor, .heat, height: 2000, open: [.comparison])).pixelsHigh
+        }
+        let empty = try height([], .available(now))
+        #expect(try height([], .loading) == empty)
+        #expect(try height(PreviewMonitors.burning().processes, .available(now)) == empty)
+        let open = try render(popover(sample, .heat, height: 2000, open: [.comparison]))
+        let closed = try render(popover(sample, .heat, height: 2000))
+        let details = try render(UpdraftSessionComparison(comparison: SessionComparison(
+            previous: #require(sample.sessions.previous), latest: #require(sample.sessions.last)
+        )).frame(width: 360))
+        #expect(open.pixelsHigh == closed.pixelsHigh + details.pixelsHigh - 2 * 100)
+    }
+
     // MARK: Field
 
     @Test func liveFieldEasesBetweenReadings() {
@@ -107,6 +141,13 @@ extension UpdraftTests {
         let after = before.eased(toward: FieldShape(level: 0, vigor: 0, sources: [10, 10, 5, 1]), by: 0.1)
         #expect(after.sources.count == 12, "A source still at 0.72 must not vanish with the faint one before it")
         #expect(after.sources.suffix(4).prefix(3) == [30, 30, 5])
+    }
+
+    @Test func easingMovesSharedSourcesAndFadesOnlyUnmatchedWeights() {
+        let a = FieldShape(level: 0, vigor: 0, sources: [10, 20, 8, 0.25])
+        let b = FieldShape(level: 1, vigor: 1, sources: [30, 10, 4, 0.75, 14, 18, 6, 1])
+        #expect(a.eased(toward: b, by: 0.25).sources == [15, 17.5, 7, 0.375, 14, 18, 6, 0.25])
+        #expect(b.eased(toward: a, by: 0.25).sources == [25, 12.5, 5, 0.625, 14, 18, 6, 0.75])
     }
 
     @Test func stillFieldLeavesNothingToEaseFrom() throws {

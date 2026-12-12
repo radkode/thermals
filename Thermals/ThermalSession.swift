@@ -1,6 +1,7 @@
 import AppKit
 
-struct ThermalSession: Codable, Equatable {
+struct ThermalSession: Codable, Equatable, Identifiable {
+    let id: UUID
     let startedAt: Date
     var lastObservedAt: Date
     var endedAt: Date?
@@ -25,7 +26,30 @@ struct ThermalSession: Codable, Equatable {
     private var previousPressure = false
     private var hasSample = false
 
-    init(at date: Date) { startedAt = date; lastObservedAt = date }
+    init(at date: Date) { id = UUID(); startedAt = date; lastObservedAt = date }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        startedAt = try values.decode(Date.self, forKey: .startedAt)
+        lastObservedAt = try values.decode(Date.self, forKey: .lastObservedAt)
+        endedAt = try values.decodeIfPresent(Date.self, forKey: .endedAt)
+        workload = try values.decodeIfPresent(String.self, forKey: .workload)
+        interrupted = try values.decode(Bool.self, forKey: .interrupted)
+        hasGaps = try values.decode(Bool.self, forKey: .hasGaps)
+        peak = try values.decodeIfPresent(Double.self, forKey: .peak)
+        peakSource = try values.decodeIfPresent(TemperatureSource.self, forKey: .peakSource)
+        startContext = try values.decodeIfPresent(StartContext.self, forKey: .startContext)
+        elapsedSeconds = try values.decodeIfPresent(TimeInterval.self, forKey: .elapsedSeconds)
+        observedSeconds = try values.decode(TimeInterval.self, forKey: .observedSeconds)
+        pressureSeconds = try values.decode(TimeInterval.self, forKey: .pressureSeconds)
+        energyWh = try values.decode(Double.self, forKey: .energyWh)
+        powerSeconds = try values.decode(TimeInterval.self, forKey: .powerSeconds)
+        previousWatts = try values.decodeIfPresent(Double.self, forKey: .previousWatts)
+        previousPressure = try values.decode(Bool.self, forKey: .previousPressure)
+        hasSample = try values.decode(Bool.self, forKey: .hasSample)
+    }
+
     var duration: TimeInterval { elapsedSeconds ?? max(0, (endedAt ?? lastObservedAt).timeIntervalSince(startedAt)) }
 
     mutating func observe(at date: Date, celsius: Double?, pressure: ProcessInfo.ThermalState, watts: Double?,
@@ -81,9 +105,21 @@ struct ThermalSession: Codable, Equatable {
 
 struct ThermalSessions: Codable, Equatable {
     static let storageKey = "thermalSessions"
+    static let limit = 10
     private(set) var current: ThermalSession?
     private(set) var last: ThermalSession?
     private(set) var previous: ThermalSession?
+    private var older: [ThermalSession]?
+
+    // Keep the original last and previous keys readable by earlier versions.
+    private(set) var history: [ThermalSession] {
+        get { [last, previous].compactMap { $0 } + (older ?? []) }
+        set {
+            last = newValue.first
+            previous = newValue.dropFirst().first
+            older = newValue.count > 2 ? Array(newValue.dropFirst(2).prefix(Self.limit - 2)) : nil
+        }
+    }
 
     mutating func start(at date: Date) {
         guard current == nil else { return }
@@ -98,21 +134,29 @@ struct ThermalSessions: Codable, Equatable {
     }
 
     mutating func labelLast(_ label: String) {
-        last?.workload = label.isEmpty ? nil : String(label.prefix(60))
+        if let last { self.label(id: last.id, label) }
+    }
+
+    mutating func label(id: UUID, _ label: String) {
+        guard let index = history.firstIndex(where: { $0.id == id }) else { return }
+        history[index].workload = label.isEmpty ? nil : String(label.prefix(60))
+    }
+
+    mutating func remove(id: UUID) {
+        history.removeAll { $0.id == id }
     }
 
     mutating func finish(interrupted: Bool = false) {
         guard var session = current else { return }
         session.endedAt = session.lastObservedAt
         session.interrupted = interrupted
-        previous = last
-        last = session
+        history.insert(session, at: 0)
         current = nil
     }
 }
 
 extension ThermalSession {
-    static let help = "Start before a build or render and stop afterward for a local receipt. Measures the whole Mac and keeps the last two receipts. Missing intervals are not estimated."
+    static let help = "Start before a build or render and stop afterward for a local receipt. Measures the whole Mac and keeps the last \(ThermalSessions.limit) receipts here. Missing intervals are not estimated."
 
     /// Whether the receipt reached the clipboard.
     func copyReceipt(unit: TemperatureUnit) -> Bool {

@@ -381,6 +381,22 @@ struct UpdraftTests {
         }
     }
 
+    @Test func barsUseTheAvailableTrackWithAndWithoutScrollbars() throws {
+        for width in [344, 360] {
+            let track = width - 124 - 60
+            for percent in [0, 150, 273, 300] {
+                let row = UpdraftBarRow(name: "", value: "", valueInk: .primary,
+                                        length: Updraft.processBar(Double(percent)), bar: Updraft.Ink.primary.rgb, weight: 0)
+                let image = try render(row.frame(width: CGFloat(width)).background(Color.black))
+                let pixel = reader(image)
+                let lit = (0..<image.pixelsWide).filter { pixel($0, image.pixelsHigh / 2).0 > 128 }
+                let expected = max(4, Double(track * percent) / 300)
+                #expect(abs(Double(lit.count) / 2 - expected) <= 0.5)
+                #expect(try #require(lit.first) + #require(lit.last) + 1 == 2 * (2 * 124 + track))
+            }
+        }
+    }
+
     @Test func fastPixelsMatchGetPixel() throws {
         let bitmap = try render(popover(PreviewMonitors.burning(), .heat))
         let read = reader(bitmap)
