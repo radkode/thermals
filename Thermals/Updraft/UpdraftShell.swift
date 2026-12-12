@@ -29,17 +29,24 @@ struct UpdraftShell<Content: View, UpdateRow: View>: View {
                     let selected = kind == board && !settingsOpen
                     Hover { hovering in
                         Button { board = kind } label: {
-                            Text(kind.updraftTitle)
-                                .font(Updraft.font(.body, selected ? .semibold : .medium))
+                            Label(kind.updraftTitle, systemImage: kind.symbol)
+                                .labelStyle(.titleAndIcon)
+                                .font(Updraft.font(.body, .semibold))
                                 .ink(selected || hovering ? .primary : .tertiary)
-                                .shadow(color: Updraft.ground.color.opacity(0.9), radius: 4, y: 1)
-                                .padding(.horizontal, 8)
+                                .textEdge()
                                 .padding(.vertical, 5)
+                                .overlay(alignment: .bottom) {
+                                    if selected {
+                                        Capsule().fill(Updraft.Ink.primary.color).frame(height: 2)
+                                    }
+                                }
+                                .padding(.horizontal, 8)
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
-                        .accessibilityLabel("\(kind.title.capitalized) board")
+                        .help("\(kind.updraftTitle) (⌘\(index + 1))")
+                        .accessibilityLabel("\(kind.updraftTitle) board")
                         .accessibilityAddTraits(selected ? .isSelected : [])
                     }
                 }
@@ -58,6 +65,7 @@ struct UpdraftShell<Content: View, UpdateRow: View>: View {
                 }
                 .buttonStyle(.plain)
                 .keyboardShortcut(",", modifiers: .command)
+                .help(settingsOpen ? "Back to readings (Esc)" : "Settings (⌘,)")
                 .accessibilityLabel(settingsOpen ? "Back to readings" : "Open Thermals settings")
                 .calm(.settingsToggle)
             }
@@ -68,9 +76,24 @@ struct UpdraftShell<Content: View, UpdateRow: View>: View {
 
     private var footer: some View {
         HStack {
-            Text(freshness)
-                .ink(.tertiary)
-                .help("Age of the last successful reading on this board. Each source reports its own failures.")
+            if settingsOpen {
+                Hover { hovering in
+                    Button(action: toggleSettings) {
+                        HStack(spacing: 6) {
+                            Label("Back to readings", systemImage: "chevron.left")
+                                .ink(hovering ? .primary : .secondary)
+                            Text("Esc").ink(.tertiary)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Back to readings")
+                }
+            } else {
+                Text(freshness)
+                    .ink(.tertiary)
+                    .help("Age of the last successful reading on this board. Each source reports its own failures.")
+            }
             if let retry {
                 Hover { hovering in
                     Button(action: retry.action) {
@@ -107,7 +130,7 @@ struct UpdraftShell<Content: View, UpdateRow: View>: View {
 extension Updraft {
     static func heldCaption(_ name: String, readAt date: Date, now: Date) -> String {
         let age = Int(now.timeIntervalSince(date))
-        return age < 0 ? "\(name), stale" : "\(name), read \(age) s ago"
+        return age < 0 ? "\(name), stale" : "\(name), read \(duration(Double(age))) ago"
     }
 
     /// The footer's account of how old the board's reading is.
@@ -123,13 +146,21 @@ extension Updraft {
             }
         case let .available(date):
             let age = Int(now.timeIntervalSince(date))
-            if state.isStale(at: now, interval: interval) { return age < 0 ? "Stale" : "Stale \(age) s" }
-            return "Read \(max(0, age)) s ago"
+            if state.isStale(at: now, interval: interval) { return age < 0 ? "Stale" : "Stale \(duration(Double(age)))" }
+            return age <= 0 ? "Read just now" : "Read \(age) s ago"
         }
     }
 }
 
 extension BoardKind {
+    var symbol: String {
+        switch self {
+        case .heat: "thermometer.medium"
+        case .cpu: "cpu"
+        case .ram: "memorychip"
+        }
+    }
+
     var updraftTitle: String {
         switch self {
         case .heat: "Heat"

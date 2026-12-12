@@ -132,7 +132,7 @@ components:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.on-fill}"
     rounded: "{rounded.option}"
-    padding: "4pt 10pt"
+    padding: "4pt 0"
 ---
 
 # Design System: Thermals
@@ -192,11 +192,11 @@ A near-black ground, one ink at several opacities, and a color family for each b
 **Character:** A very large, thin number and small, exact text. The number is light enough for the figure to show through it.
 
 ### Hierarchy
-- **Hero** (Thin, 138pt, -3.5% tracking, 92% line height): the board's reading. The degree mark is Light at 42% of that size. "%" and "GB" are Medium at 20%.
+- **Hero** (Thin, 138pt, -3.5% tracking, 92% line height): the board's reading. All four units (°C, °F, % and GB) are Medium at 20% of that size.
 - **Title** (Light, 30pt, -2% tracking): the Settings title.
 - **Body** (Medium and SemiBold, 13pt): tabs, row names, values and side readings.
-- **Caption** (Regular to SemiBold, 12pt): the caption by the number, notes, the footer, segmented controls and outlined buttons.
-- **Label** (Regular and SemiBold, 11pt): section titles, the chart's axis, core loads, and the session receipt in SF Mono.
+- **Caption** (Regular to SemiBold, 12pt): section titles, the caption by the number, notes, the footer, segmented controls and outlined buttons.
+- **Label** (Regular and SemiBold, 11pt): the chart's axis, scale notes, core loads, and the session receipt in SF Mono.
 - **Micro** (Regular and SemiBold, 10pt): core names, and core loads above 14 cores. Names then drop to 9pt. Above 18 cores, group summaries replace both.
 
 ### Named Rules
@@ -243,25 +243,25 @@ Three Metal shaders in `Updraft.metal`, hosted by `fieldBackground`. They draw a
 - **Tank (RAM):** the popover is the installed memory, with a mark on the wall every tenth. Cached memory is mist above the surface. Pressure is the boil: a few clear bubbles, then an amber simmer, then a red rolling boil. The surface sloshes when the memory in use changes. The number is tinted and bent below the surface, and animates only when the water can reach it.
 
 ### Reading
-The large number and its unit. Below it are small readings: power, GPU, load and pressure on HEAT, CPU die, core count and pressure on CPU, and the share of installed memory, swap and pressure on RAM. The caption says what the number is and its state. HEAT's adds the trend. A stale reading is dimmed and says how old it is. A missing reading is an 88 by 3pt rule.
+The large number and its unit. Below it are small readings: power, GPU, load and pressure on HEAT, CPU die, core count and pressure on CPU, and the share of installed memory, swap and pressure on RAM. The caption identifies the reading and its state. A long sensor name and trend can share two lines between the side readings. HEAT's adds the trend. A stale reading is dimmed and says how old it is. A missing reading is an 88 by 3pt rule.
 
 ### History
-Three minutes, placed by time, in the board's ramp. The vertical range follows the readings but never zooms in beyond a minimum: 22°C, 30% load, or 5 GB of every 36 GB of memory. Gaps stay open. A live chart ends at its newest reading. A stale one ends now, so the missing time shows. Without a chart, its space says why: collecting, waiting, no recent readings, or a notice with Retry. VoiceOver hears the direction, minimum and maximum, and what a gap means. A later spike never recolors earlier readings.
+Three minutes, placed by time, in the board's ramp. The vertical range follows the readings but never zooms in beyond a minimum: 22°C, 30% load, or 5 GB of every 36 GB of memory. Gaps stay open. A live chart ends at its newest reading. A stale one ends now, so the missing time shows. Without a chart, its space says why: collecting, waiting, no recent readings, or a notice with Retry. VoiceOver hears the direction, minimum and maximum, and what a gap means. A later spike never recolors earlier readings. The axis centers the observed range. Pointer movement, arrow keys and VoiceOver adjustments reveal the time, value and recorded source of a sample. Empty charts omit the axis.
 
 ### Rows
-A name on the left and a value on the right. Bar rows have a centered bar between them: HEAT's bars start the plume, while RAM's show each app's share of installed memory. Expandable rows have a chevron and open in place. Numbers change at once and never fade. Rows and bars move over 0.9 seconds, or at once under Reduce Motion.
+A name on the left and a value on the right. Bar rows have a centered bar between them: HEAT and CPU use the same length scale, full at 300% of one core. Only HEAT’s bars start the plume. RAM’s bars show each app’s share of installed memory. Expandable rows have a chevron and open in place. Numbers change at once and never fade. Rows and bars move over 0.9 seconds, or at once under Reduce Motion.
 
 ### Live Activity
 Running now lists the five busiest processes, as a percentage of one core. Until a sample arrives, it shows the last process known to be busy if that is under 45 seconds old, or else says Sampling. Process samples over 45 seconds old are hidden. Activity never claims to be the cause of the heat.
 
 ### Records
-All sensors, heat episodes and the work session with its receipt. Only CPU die sensors use heat bands. A receipt is selectable plain text without process names, and is copied only on request. While recording, a dot breathes with the popover's one-second clock. It stays still under Reduce Motion or while the popover is closed.
+All sensors, heat episodes and the work session with its receipt. Only CPU die sensors use heat bands. A receipt is selectable plain text without process names, and is copied only on request. Copy feedback is visible and announced. The comparison aligns the two runs side by side and emphasizes their difference. While recording, a dot breathes with the popover's one-second clock. It stays still under Reduce Motion or while the popover is closed.
 
 ### Tabs, Footer and Update Row
-The tabs are Heat, CPU and Memory (Cmd-1 to Cmd-3). The gear opens and closes Settings (Cmd-comma). Escape leaves Settings first, then closes the popover. The footer shows how old the reading is, adds Retry when it is stale, and has Quit (Cmd-Q). When an update is ready, a row above the footer names its version and offers Install. The install itself uses Sparkle's own window.
+The tabs are Heat, CPU and Memory (Cmd-1 to Cmd-3). Each has an SF Symbol. A 2pt underline marks the active board, even when another tab is hovered. The gear opens and closes Settings (Cmd-comma). Back to readings returns to the same board. Escape leaves Settings first, then closes the popover. The footer shows how old the reading is, adds Retry when it is stale, and has Quit (Cmd-Q). When an update is ready, a row above the footer names its version and offers Install. The install itself uses Sparkle's own window.
 
 ### Segmented Control
-Every option shows, and the selected one is filled with ink. Settings uses it for the menu bar, units, shortcut key, update interval, heat alerts and launch at login. Notes and their buttons sit under the row they explain. That includes notification permission, a pending or failed login item, and a shortcut that could not be registered.
+Equal-width segments share a 170pt track. The selected option is filled with ink. Settings uses it for the menu bar, units, update interval, shortcut key, launch at login and heat alerts. Notes and their buttons sit under the row they explain. That includes notification permission, a pending or failed login item, and a shortcut that could not be registered.
 
 ### Website (thermals.dev)
 The website keeps the split-flap wordmark and menu bar preview and shows the current Updraft popover in native HEAT, CPU and Memory captures. The older interactive boards sit under a labeled disclosure. The [website parity contract](./docs/website-parity.md) records how to refresh the captures. Keep the rendering constraints in [website performance](./docs/website-performance.md). Changing site files deploys to production.

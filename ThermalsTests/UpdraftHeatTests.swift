@@ -216,13 +216,40 @@ extension UpdraftTests {
         #expect(HistoryTrace([reading(0, 50)], end: end, span: 22, gap: 15) == nil)
     }
 
+    @Test func historyInspectionSelectsOnlyPlottedSamples() throws {
+        let end = PreviewMonitors.referenceDate
+        let first = TimedValue(date: end.addingTimeInterval(-180), value: 48, source: .die)
+        let second = TimedValue(date: end.addingTimeInterval(-170), value: 63, source: .die)
+        let fallback = TimedValue(date: end.addingTimeInterval(-160), value: 52, source: .pmuFallback)
+        let latest = TimedValue(date: end.addingTimeInterval(-30), value: 72, source: .pmuFallback)
+        let trace = try #require(HistoryTrace([first, second, fallback, latest], end: end, span: 22, gap: 15))
+        func hover(_ seconds: Double) -> TimedValue? { trace.point(at: .pointer(x: seconds * 2, width: 360))?.reading }
+
+        #expect(hover(1) == first)
+        #expect(hover(6) == second)
+        #expect(hover(15) == nil, "No reading between different temperature sources")
+        #expect(hover(21) == fallback)
+        #expect(hover(80) == nil)
+        #expect(hover(150) == latest)
+        #expect(hover(180) == nil, "The trailing gap of a stale chart stays empty")
+        let shifted = try #require(HistoryTrace([first, second, fallback, latest], end: end.addingTimeInterval(6), span: 22, gap: 15))
+        #expect(shifted.point(at: .pointer(x: 12, width: 360)) == nil, "The pointer now sits in the gap between sources")
+        #expect(shifted.point(at: .sample(second.date))?.reading == second)
+        #expect(trace.step(from: nil, forward: true)?.reading == first)
+        #expect(trace.step(from: nil, forward: false)?.reading == latest)
+        #expect(trace.step(from: latest.date, forward: false)?.reading == fallback)
+        #expect(trace.step(from: fallback.date, forward: true)?.reading == latest)
+        #expect(trace.step(from: first.date, forward: false)?.reading == first)
+        #expect(trace.step(from: latest.date, forward: true)?.reading == latest)
+    }
+
     @Test func chartDrawsNothingAcrossAGap() throws {
         let end = PreviewMonitors.referenceDate
         func chart(missing: Range<Double>) throws -> Double {
             let values = stride(from: 180.0, through: 0, by: -6).filter { !missing.contains($0) }
                 .map { TimedValue(date: end.addingTimeInterval(-$0), value: 70) }
             let view = UpdraftHistory(values: values, state: .available(end), name: "Test", ramp: Updraft.heat,
-                                      position: { HeatLevel(celsius: $0).position }, span: 22, range: { _ in "" })
+                                      position: { HeatLevel(celsius: $0).position }, span: 22, range: { _ in "" }, sample: { _ in "" })
                 .frame(width: 400).background(Updraft.ground.color).environment(\.readingDate, end)
             // The middle of the gap, 60 to 120 seconds ago, across the full height of the chart.
             return peakLuminance(try render(view), in: CGRect(x: 180, y: 0, width: 40, height: UpdraftHistory.height))
@@ -237,7 +264,7 @@ extension UpdraftTests {
             var values = stride(from: 180.0, through: 12, by: -6).map { TimedValue(date: end.addingTimeInterval(-$0), value: 80) }
             values.append(TimedValue(date: end, value: outlier ? 104 : 80))
             let view = UpdraftHistory(values: values, state: .available(end), name: "Test", ramp: Updraft.heat,
-                                      position: { HeatLevel(celsius: $0).position }, span: 22, range: { _ in "" })
+                                      position: { HeatLevel(celsius: $0).position }, span: 22, range: { _ in "" }, sample: { _ in "" })
                 .frame(width: 400).background(Updraft.ground.color).environment(\.readingDate, end)
             // The line's own color is the most saturated pixel of its first third.
             return try #require(pixels(render(view), in: CGRect(x: 20, y: 0, width: 110, height: UpdraftHistory.height))

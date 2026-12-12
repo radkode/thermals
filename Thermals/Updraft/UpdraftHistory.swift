@@ -2,8 +2,18 @@ import SwiftUI
 
 /// Three minutes of readings in a unit square: x by time, y up within a window that follows the readings.
 struct HistoryTrace: Equatable {
+    struct Point: Equatable {
+        let x, y: Double
+        let reading: TimedValue
+    }
+
+    enum Inspection {
+        case pointer(x: CGFloat, width: CGFloat)
+        case sample(Date)
+    }
+
     /// Points split wherever readings are missing.
-    let runs: [[CGPoint]]
+    let runs: [[Point]]
     let readings: ClosedRange<Double>
     let window: ClosedRange<Double>
     let direction: String
@@ -14,23 +24,42 @@ struct HistoryTrace: Equatable {
         guard recent.count > 1, let low = recent.map(\.value).min(), let high = recent.map(\.value).max() else { return nil }
         let bottom: Double = min(low - span * 0.27, high - span)
         let top: Double = high + span * 0.18
-        var runs: [[CGPoint]] = []
+        var runs: [[Point]] = []
         var previous: TimedValue?
         for reading in recent {
             let x: Double = 1 - end.timeIntervalSince(reading.date) / Monitor.historyWindow
             let y: Double = (reading.value - bottom) / (top - bottom)
+            let point = Point(x: x, y: y, reading: reading)
             if let previous, reading.segment == previous.segment, reading.source == previous.source,
                reading.date.timeIntervalSince(previous.date) <= gap {
-                runs[runs.count - 1].append(CGPoint(x: x, y: y))
-            } else {
-                runs.append([CGPoint(x: x, y: y)])
-            }
+                runs[runs.count - 1].append(point)
+            } else { runs.append([point]) }
             previous = reading
         }
         self.runs = runs
         readings = low...high
         window = bottom...top
         direction = recent.allSatisfy { $0.source == recent[0].source } ? Self.direction(recent) : "Temperature source changed"
+    }
+
+    /// New readings move under a stationary pointer. Keyboard selection follows the original sample.
+    func point(at inspection: Inspection) -> Point? {
+        switch inspection {
+        case let .sample(date):
+            return runs.joined().first { $0.reading.date == date }
+        case let .pointer(x, width):
+            guard width > 0 else { return nil }
+            let position = x / width, radius = 3 / width
+            return runs.lazy.filter { position >= $0[0].x - radius && position <= $0[$0.count - 1].x + radius }
+                .joined().min { abs($0.x - position) < abs($1.x - position) }
+        }
+    }
+
+    func step(from date: Date?, forward: Bool) -> Point? {
+        let points = runs.joined()
+        guard let date else { return forward ? points.first : points.last }
+        if forward { return points.first { $0.reading.date > date } ?? points.last }
+        return points.last { $0.reading.date < date } ?? points.first
     }
 
     /// Which way the readings went, as VoiceOver says it.
@@ -54,30 +83,51 @@ struct UpdraftHistory: View {
     let position: (Double) -> Double
     let span: Double
     let range: (ClosedRange<Double>) -> String
+    let sample: (Double) -> String
     var notice: String?
     var retry: (() async -> Void)?
 
     @Environment(\.readingDate) private var now
     @Environment(\.sampleInterval) private var interval
+    @State private var inspected: HistoryTrace.Inspection?
 
     static let height: CGFloat = 58
 
     var body: some View {
-        let trace = notice == nil ? trace : nil
-        VStack(spacing: 5) {
-            if let trace { chart(trace) } else { empty }
-            HStack {
-                Text("3 min ago").ink(.secondary).calm(.historyStart)
-                Spacer(minLength: 8)
-                if let trace { Text(range(trace.readings)).ink(.primary).calm(.historyRange) }
-                Spacer(minLength: 8)
-                Text("Now").ink(.secondary).calm(.historyEnd)
+        if notice == nil, let trace {
+            let point = inspected.flatMap(trace.point)
+            VStack(spacing: 5) {
+                chart(trace, selected: point)
+                HStack {
+                    Text("3 min ago").ink(.secondary).calm(.historyStart)
+                    Spacer()
+                    Text("Now").ink(.secondary).calm(.historyEnd)
+                }
+                .overlay {
+                    HStack(spacing: 5) {
+                        if let point {
+                            Text(point.reading.date, format: .dateTime.hour().minute().second()).ink(.secondary)
+                            Text(value(point)).fontWeight(.semibold).ink(.primary)
+                        } else {
+                            Text("Range").ink(.secondary)
+                            Text(range(trace.readings)).fontWeight(.semibold).ink(.primary)
+                        }
+                    }
+                    .calm(.historyRange)
+                }
+                .font(Updraft.font(.label))
+                .textEdge()
+                .frame(height: 13)
+                .accessibilityHidden(true)
             }
-            .font(Updraft.font(.label))
-            .shadow(color: Updraft.ground.color.opacity(0.95), radius: 4, y: 1)
-            .frame(height: 13)
-            .accessibilityHidden(true)
+        } else {
+            empty
         }
+    }
+
+    private func value(_ point: HistoryTrace.Point) -> String {
+        let source = point.reading.source.map { "\($0.title) " } ?? ""
+        return source + sample(point.reading.value)
     }
 
     /// A live chart ends at its newest reading; a stale one ends now, so the missing time shows.
@@ -87,12 +137,12 @@ struct UpdraftHistory: View {
         return HistoryTrace(values, end: end, span: span, gap: max(15, interval * 2))
     }
 
-    private func chart(_ trace: HistoryTrace) -> some View {
+    private func chart(_ trace: HistoryTrace, selected: HistoryTrace.Point?) -> some View {
         // Room for the dot and the line's dark edge, which pass the chart's bounds.
         let bleed: CGFloat = 4
         return Canvas { context, size in
             let plot = CGRect(x: bleed, y: bleed, width: size.width - bleed * 2, height: size.height - bleed * 2)
-            func place(_ point: CGPoint) -> CGPoint {
+            func place(_ point: HistoryTrace.Point) -> CGPoint {
                 CGPoint(x: plot.minX + point.x * plot.width, y: plot.maxY - point.y * plot.height)
             }
             let gradient = Gradient(colors: (0...24).map { step in
@@ -111,7 +161,7 @@ struct UpdraftHistory: View {
                 area.closeSubpath()
             }
             context.drawLayer { layer in
-                layer.opacity = 0.2
+                layer.opacity = 0.36
                 layer.fill(area, with: shading)
                 layer.blendMode = .destinationIn
                 layer.fill(Path(CGRect(origin: .zero, size: size)), with: .linearGradient(
@@ -120,16 +170,54 @@ struct UpdraftHistory: View {
             let round = { (width: CGFloat) in StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round) }
             context.stroke(line, with: .color(Updraft.ground.color.opacity(0.85)), style: round(5))
             context.stroke(line, with: shading, style: round(1.6))
-            if let last = trace.runs.last?.last.map(place) {
-                context.fill(Path(ellipseIn: CGRect(x: last.x - 3, y: last.y - 3, width: 6, height: 6)), with: .color(Updraft.Ink.primary.color))
+            if let point = selected ?? trace.runs.last?.last {
+                let center = place(point)
+                if selected != nil {
+                    let guide = CGRect(x: center.x - 0.5, y: plot.minY, width: 1, height: plot.height)
+                    context.fill(Path(guide), with: .color(Updraft.Ink.outlineHover.color))
+                }
+                let dot = CGRect(x: center.x - 3, y: center.y - 3, width: 6, height: 6)
+                context.fill(Path(ellipseIn: dot.insetBy(dx: -1, dy: -1)), with: .color(Updraft.ground.color))
+                context.fill(Path(ellipseIn: dot), with: .color(Updraft.Ink.primary.color))
             }
         }
         .padding(-bleed)
         .frame(height: Self.height)
         .calm(.history)
+        .overlay {
+            GeometryReader { proxy in
+                Color.clear.contentShape(Rectangle()).onContinuousHover { phase in
+                    switch phase {
+                    case .active(let position):
+                        inspected = .pointer(x: position.x, width: proxy.size.width)
+                    case .ended: inspected = nil
+                    }
+                }
+            }
+        }
+        .modifier(ChartFocus(inspected: $inspected))
+        .focusable()
+        .onKeyPress(keys: [.leftArrow, .rightArrow]) { key in
+            inspected = trace.step(from: selected?.reading.date, forward: key.key == .rightArrow).map { .sample($0.reading.date) }
+            return .handled
+        }
+        .onDisappear { inspected = nil }
         .accessibilityElement()
         .accessibilityLabel("\(name) over the last three minutes. \(trace.direction). Observed minimum and maximum \(range(trace.readings)). Newest readings on the right. Gaps mark interrupted readings or a source change.")
-        .help("The last three minutes, newest at the right. Gaps mark interrupted readings or a source change. Color shows magnitude. OS pressure is reported separately.")
+        .accessibilityValue(selected.map { "\($0.reading.date.formatted(date: .omitted, time: .standard)), \(value($0))" } ?? "")
+        .accessibilityAdjustableAction { direction in
+            inspected = trace.step(from: selected?.reading.date, forward: direction == .increment).map { .sample($0.reading.date) }
+        }
+        .help("Move across the chart or use the arrow keys to inspect samples. Gaps mark interrupted readings or a source change.")
+    }
+
+    private struct ChartFocus: ViewModifier {
+        @Environment(\.isFocused) private var focused
+        @Binding var inspected: HistoryTrace.Inspection?
+
+        func body(content: Content) -> some View {
+            content.onChange(of: focused) { _, active in if !active { inspected = nil } }
+        }
     }
 
     private var recent: [TimedValue] { values.filter { (0...Monitor.historyWindow).contains(now.timeIntervalSince($0.date)) } }
@@ -152,7 +240,7 @@ struct UpdraftHistory: View {
                     .frame(maxWidth: .infinity)
             }
         }
-        .frame(height: Self.height)
+        .frame(height: Self.height + 18)
         .calm(.history(strength: 0.06))
         .overlay(alignment: .bottom) { Rectangle().fill(Updraft.Ink.hairline.color).frame(height: 1) }
     }

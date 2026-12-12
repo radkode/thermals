@@ -5,10 +5,10 @@ struct UpdraftSessionComparison: View {
     @Environment(\.temperatureUnit) private var unit
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Grid(alignment: .trailing, horizontalSpacing: 8, verticalSpacing: 5) {
+        VStack(alignment: .leading, spacing: 12) {
+            Grid(alignment: .trailing, horizontalSpacing: 14, verticalSpacing: 7) {
                 GridRow {
-                    Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+                    Color.clear.gridCellUnsizedAxes(.vertical)
                     Text("Previous")
                     Text("Latest")
                     Text("Change")
@@ -16,23 +16,23 @@ struct UpdraftSessionComparison: View {
                 .font(Updraft.font(.label, .semibold))
                 .ink(.secondary)
 
+                Rectangle().fill(Updraft.Ink.hairline.color).frame(height: 1).gridCellUnsizedAxes(.horizontal)
+
                 ForEach(SessionComparison.Metric.allCases, id: \.self) { metric in
                     let before = reading(metric, comparison.previous)
                     let after = reading(metric, comparison.latest)
                     let change = comparison.change(for: metric, unit: unit)
                     GridRow {
                         Text(metric.rawValue).gridColumnAlignment(.leading).ink(.secondary)
-                        Text(before).ink(.primary)
+                        Text(before).ink(.secondary)
                         Text(after).ink(.primary)
-                        Text(change ?? "n/a").ink(.secondary)
+                        Text(change ?? "n/a").fontWeight(.semibold).ink(change == nil ? .tertiary : .primary)
                     }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("\(metric.rawValue), previous \(before), latest \(after), change \(change ?? "unavailable")")
                 }
             }
             .font(Updraft.font(.caption))
-            .monospacedDigit()
-            .frame(maxWidth: .infinity, alignment: .leading)
 
             context("Previous", comparison.previous)
             context("Latest", comparison.latest)
@@ -59,17 +59,21 @@ struct UpdraftSessionComparison: View {
     }
 
     private func context(_ name: String, _ run: ThermalSession) -> some View {
-        let temperature = run.startContext?.temperature.map { "\(Int(unit.value($0).rounded()))\(unit.title)" }
+        let temperature = run.startContext?.temperature.map { Format.temperature($0, unit: unit) }
         let power = run.startContext?.power.map { Updraft.powerSource(.init(state: $0, adapterWatts: nil)) }
         let sensor = run.startContext?.source?.title
         let start = [temperature ?? "Temperature unknown", sensor, power ?? "Power source unknown"].compactMap { $0 }.joined(separator: " · ")
-        return VStack(alignment: .leading, spacing: 2) {
-            Text("\(name) · \(run.startedAt.formatted(date: .abbreviated, time: .shortened))\(run.interrupted ? " · Interrupted" : "")")
-                .font(Updraft.font(.label, .semibold)).ink(.secondary)
-            if let workload = run.workload { Text(verbatim: workload).ink(.primary) }
-            Text("At start: \(start)").ink(.secondary)
+        return VStack(alignment: .leading, spacing: 3) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(name).font(Updraft.font(.caption, .semibold)).ink(.primary)
+                if run.interrupted { Text("Interrupted").ink(.secondary) }
+                Spacer(minLength: 0)
+                Text(run.startedAt.formatted(date: .abbreviated, time: .shortened)).ink(.tertiary)
+            }
+            if let workload = run.workload { Text(verbatim: workload).font(Updraft.font(.caption)).ink(.primary) }
+            Text("At start · \(start)").ink(.secondary)
             if run.peakSource != run.startContext?.source, let source = run.peakSource {
-                Text("Peak source: \(source.title)").ink(.secondary)
+                Text("Peak source · \(source.title)").ink(.secondary)
             }
             Text("Observed \(Format.duration(run.observedSeconds)) · Power measured \(Format.duration(run.powerSeconds))").ink(.tertiary)
         }

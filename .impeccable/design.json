@@ -545,11 +545,11 @@
       },
       "caption": {
         "displayName": "Caption",
-        "purpose": "Captions, notes, the footer, segmented controls and outlined buttons."
+        "purpose": "Section titles, captions, notes, the footer, segmented controls and outlined buttons."
       },
       "label": {
         "displayName": "Label",
-        "purpose": "Section titles, the chart axis, core loads and the session receipt."
+        "purpose": "The chart axis, scale notes, core loads and the session receipt."
       },
       "micro": {
         "displayName": "Micro",
@@ -694,16 +694,16 @@
       "kind": "custom",
       "refersTo": "reading",
       "description": "The large thin number and its unit, on a dark edge over the field.",
-      "html": "<span class=\"ds-reading\">97<span class=\"ds-degree\">°</span></span>",
-      "css": ".ds-reading{display:inline-flex;align-items:flex-start;padding:12px 28px;background:#06080B;color:#F4F5F6;font-family:-apple-system,'SF Pro Display',sans-serif;font-size:138px;font-weight:100;line-height:.92;letter-spacing:-.035em;font-variant-numeric:tabular-nums;} .ds-degree{margin:.12em 0 0 .04em;color:#FF4F33;font-size:.42em;font-weight:300;letter-spacing:0;}"
+      "html": "<span class=\"ds-reading\">97<span class=\"ds-degree\">°C</span></span>",
+      "css": ".ds-reading{display:inline-flex;align-items:flex-start;padding:12px 28px;background:#06080B;color:#F4F5F6;font-family:-apple-system,'SF Pro Display',sans-serif;font-size:138px;font-weight:100;line-height:.92;letter-spacing:-.035em;font-variant-numeric:tabular-nums;} .ds-degree{margin:.5em 0 0 .14em;color:#FF4F33;font-size:.2em;font-weight:500;letter-spacing:0;}"
     },
     {
       "name": "Tabs",
       "kind": "nav",
       "refersTo": "tab",
-      "description": "Heat, CPU and Memory. The selected tab is brighter and heavier.",
+      "description": "Heat, CPU and Memory with SF Symbols. The active board has a bright 2pt underline.",
       "html": "<span class=\"ds-tabs\"><b>Heat</b><span>CPU</span><span>Memory</span></span>",
-      "css": ".ds-tabs{display:inline-flex;gap:20px;padding:14px 20px;background:#06080B;color:rgba(244,245,246,.64);font:500 13px -apple-system,sans-serif;} .ds-tabs b{color:#F4F5F6;font-weight:600;}"
+      "css": ".ds-tabs{display:inline-flex;gap:20px;padding:14px 20px;background:#06080B;color:rgba(244,245,246,.64);font:600 13px -apple-system,sans-serif;} .ds-tabs b{color:#F4F5F6;font-weight:600;border-bottom:2px solid currentColor;}"
     },
     {
       "name": "Row",
@@ -733,9 +733,9 @@
       "name": "Segmented Control",
       "kind": "custom",
       "refersTo": "segmented-control",
-      "description": "Every option shows, and the selected one is filled.",
+      "description": "Equal segments share a 170pt track. The selected one is filled.",
       "html": "<span class=\"ds-seg\"><b>Temp</b><span>Load</span><span>Both</span></span>",
-      "css": ".ds-seg{display:inline-flex;gap:2px;padding:2px;border-radius:8px;background:#181A1D;color:rgba(244,245,246,.86);font:600 12px -apple-system,sans-serif;} .ds-seg>*{min-width:40px;box-sizing:border-box;padding:4px 10px;border-radius:6px;text-align:center;font-weight:600;} .ds-seg b{background:#F4F5F6;color:#0B0C0E;}"
+      "css": ".ds-seg{display:inline-flex;width:170px;box-sizing:border-box;gap:2px;padding:2px;border-radius:8px;background:#181A1D;color:rgba(244,245,246,.86);font:600 12px -apple-system,sans-serif;} .ds-seg>*{flex:1;box-sizing:border-box;padding:4px 0;border-radius:6px;text-align:center;font-weight:600;} .ds-seg b{background:#F4F5F6;color:#0B0C0E;}"
     }
   ],
   "narrative": {

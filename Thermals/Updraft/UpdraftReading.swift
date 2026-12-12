@@ -2,14 +2,9 @@ import SwiftUI
 
 /// A board's large number and its unit, or a quiet rule when there is no reading.
 struct UpdraftReading: View {
-    enum Unit {
-        case degrees
-        case text(String)
-    }
-
     /// Nil unless the last read gave one.
     let value: String?
-    let unit: Unit
+    let unit: String
     let unitColor: Updraft.RGB
     let stale: Bool
     /// What VoiceOver says before the value.
@@ -33,8 +28,7 @@ struct UpdraftReading: View {
                     .shadow(color: Updraft.ground.color.opacity(0.6), radius: 17, y: 2)
                     .background {
                         glyphs(value, digits: EmptyModifier(), mark: EmptyModifier())
-                            // The water's tint is dimmer than white, so it needs a darker edge.
-                            .glyphEdge(layers: submerged == nil ? 4 : 6)
+                            .glyphEdge(layers: 6)
                     }
             } else {
                 RoundedRectangle(cornerRadius: 2)
@@ -51,12 +45,7 @@ struct UpdraftReading: View {
 
     private func glyphs(_ value: String, digits: some ViewModifier, mark: some ViewModifier) -> some View {
         let size = Updraft.TypeSize.hero.rawValue
-        // Scale, weight, drop and gap of the unit, and how far the pair shifts right to center its digits.
-        let style: (text: String, scale: CGFloat, weight: Font.Weight, top: CGFloat, leading: CGFloat, shift: CGFloat) = switch unit {
-        case .degrees: ("°", 0.42, .light, 0.12, 0.04, 0.2)
-        case let .text(text): (text, 0.2, .medium, 0.5, 0.14, 0)
-        }
-        let markSize = size * style.scale
+        let markSize = size * 0.2
         return HStack(alignment: .top, spacing: 0) {
             Text(value)
                 .font(Updraft.font(.hero, .thin))
@@ -64,14 +53,13 @@ struct UpdraftReading: View {
                 .modifier(digits)
                 .fixedSize()
                 .frame(height: Self.height)
-                .padding(.leading, size * style.shift)
-            Text(style.text)
-                .font(.system(size: markSize, weight: style.weight))
+            Text(unit)
+                .font(.system(size: markSize, weight: .medium))
                 .modifier(mark)
                 .fixedSize()
                 .frame(height: markSize * 0.92)
-                .padding(.top, markSize * style.top)
-                .padding(.leading, markSize * style.leading)
+                .padding(.top, markSize * 0.5)
+                .padding(.leading, markSize * 0.14)
         }
     }
 }
@@ -134,7 +122,7 @@ struct UpdraftStat: View {
     var body: some View {
         HStack(spacing: 6) {
             Text(name).ink(.tertiary)
-            Text(value ?? "--").fontWeight(.semibold).ink(ink)
+            Text(value ?? "–").fontWeight(.semibold).ink(value == nil ? .tertiary : ink)
         }
         .font(Updraft.font(.body))
         .fixedSize()
@@ -157,13 +145,13 @@ struct UpdraftHeading<Link: View>: View {
             Spacer(minLength: 8)
             link
         }
-        .font(Updraft.font(.label, .semibold))
+        .font(Updraft.font(.caption, .semibold))
         .frame(height: 13)
         .padding(.top, 22)
         .padding(.bottom, 6)
     }
 
-    private var text: some View { Text(title).ink(.secondary).accessibilityAddTraits(.isHeader) }
+    private var text: some View { Text(title).ink(.primary).textEdge().accessibilityAddTraits(.isHeader) }
 }
 
 extension UpdraftHeading where Link == EmptyView {

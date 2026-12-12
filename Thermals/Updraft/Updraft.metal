@@ -111,7 +111,7 @@ static float threads(float2 p, float2 size, float vigor, float tm) {
     float2 p = float2(local.x, size.y - local.y);
     float rise = p.y / size.y;
     float3 hot = ramp(level - 0.26 * rise, stops, stopCount);
-    float gain = (0.34 + 0.66 * vigor) * (1.0 - 0.62 * smoothstep(0.9, 0.985, rise)) * calm(local, zones, zoneCount);
+    float gain = (0.62 + 0.38 * vigor) * (1.0 - 0.62 * smoothstep(0.9, 0.985, rise)) * calm(local, zones, zoneCount);
     float columns = envelope(p, size, vigor, time, sources, sourceCount);
     float3 lit = ground + hot * columns * (threads(p, size, vigor, time) * 1.5 + 0.035) * gain;
     return finish(lit, ground, dim, saturation, local, time);
@@ -144,6 +144,7 @@ static float kink(float x, float seed, float t) {
     float crawl = 0.7 * seconds + 2.8 * churn;
     float below = 1.0 - smoothstep(strike - 7.0, strike + 3.0, p.y);
     float3 charge = ramp(vigor, stops, stopCount);
+    float3 corona = ramp(0, stops, stopCount);
     float3 lit = float3(0);
 
     if (below > 0.0 && sourceCount >= 4) {
@@ -183,8 +184,9 @@ static float kink(float x, float seed, float t) {
                 float offset = abs(p.x - (x + side * along * 0.6 + angularNoise(p.y / 4.0, index + split, crawl) * 2.0));
                 twig = exp(-offset * offset * 3.0) * (1.0 - along / reach) * age * age * 0.55 * load;
             }
-            lit += ramp(load, stops, stopCount) * flicker * below
-                * (share * exp(-d * d * (2.6 - 1.4 * load - 0.8 * joined)) * (0.3 + load) + exp(-d * 0.3) * load * (0.13 * share + halo) + twig);
+            float channel = share * exp(-d * d * (2.6 - 1.4 * load - 0.8 * joined)) * (0.4 + 0.9 * load);
+            float glow = exp(-d * 0.18) * load * (0.22 * share + halo);
+            lit += (ramp(load, stops, stopCount) * (channel + twig) + corona * glow) * flicker * below;
             lit += exp(-d * d * 6.5) * 0.42 * load * share * below * flicker;
         }
         // Forks leave the main channel and die away.

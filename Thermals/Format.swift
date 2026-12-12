@@ -10,6 +10,10 @@ enum Format {
         "\(Int(unit.value(celsius).rounded()))°"
     }
 
+    static func temperature(_ celsius: Double, unit: TemperatureUnit) -> String {
+        "\(Int(unit.value(celsius).rounded()))\(unit.title)"
+    }
+
     static func percent(_ fraction: Double) -> String {
         "\(Int((fraction * 100).rounded()))%"
     }

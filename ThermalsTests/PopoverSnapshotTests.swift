@@ -122,6 +122,35 @@ struct PopoverSnapshotTests {
         #expect(controller.view.frame.height < 520, "Settings must shrink through native sizing constraints")
     }
 
+    @Test func historyCanBeInspectedWithArrowKeys() async throws {
+        let end = PreviewMonitors.referenceDate
+        let readings = [TimedValue(date: end.addingTimeInterval(-6), value: 70, source: .die),
+                        TimedValue(date: end, value: 66, source: .pmuFallback)]
+        var selected: Double?
+        let history = UpdraftHistory(values: readings, state: .available(end), name: "Temperature", ramp: Updraft.heat,
+                                     position: { HeatLevel(celsius: $0).position }, span: 22, range: { _ in "66 to 70°C" },
+                                     sample: { selected = $0; return Format.temperature($0, unit: .celsius) })
+            .frame(width: 344).environment(\.readingDate, end)
+        let controller = NSHostingController(rootView: history)
+        let window = NSWindow(contentViewController: controller)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.makeKeyAndOrderFront(nil)
+        try await Task.sleep(for: .milliseconds(100))
+        window.selectNextKeyView(nil)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(selected == nil)
+        let right = String(UnicodeScalar(NSRightArrowFunctionKey)!)
+        let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [.function, .numericPad],
+            timestamp: 0, windowNumber: window.windowNumber, context: nil, characters: right,
+            charactersIgnoringModifiers: right, isARepeat: false, keyCode: 124))
+        for reading in readings {
+            window.sendEvent(event)
+            try await Task.sleep(for: .milliseconds(100))
+            #expect(selected == reading.value)
+        }
+    }
+
     @Test func workloadCanBeNamedFromTheLatestReceipt() async throws {
         let monitor = PreviewMonitors.sessionReceipt()
         let controller = NSHostingController(rootView: PopoverView(monitor: monitor, pinnedBoard: .heat,

@@ -125,8 +125,10 @@ struct UpdraftTests {
     @Test func footerSaysHowOldTheReadingIs() {
         let now = PreviewMonitors.referenceDate
         func text(_ state: ReadingState, _ board: BoardKind = .heat) -> String { Updraft.freshness(state, board: board, at: now, interval: 6) }
+        #expect(text(.available(now)) == "Read just now")
         #expect(text(.available(now.addingTimeInterval(-3))) == "Read 3 s ago")
         #expect(text(.available(now.addingTimeInterval(-42))) == "Stale 42 s")
+        #expect(text(.available(now.addingTimeInterval(-240))) == "Stale 4 min")
         #expect(text(.loading) == "Waiting for the first reading")
         #expect(text(.failed) == "Read failed")
         #expect(text(.unavailable) == "Temperature unavailable")

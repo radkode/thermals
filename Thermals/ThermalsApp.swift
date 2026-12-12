@@ -63,7 +63,7 @@ struct MenuBarReading: View {
         var descriptions = [String]()
         if item != .load {
             let source = temperatureSource == .pmuFallback ? TemperatureSource.pmuFallback.title : "CPU"
-            descriptions.append(temperature.map { "\(source) \(Format.degrees($0, unit: unit))\(trend.map { ", \($0.spoken)" } ?? "")" } ?? "CPU temperature unavailable")
+            descriptions.append(temperature.map { "\(source) \(Format.temperature($0, unit: unit))\(trend.map { ", \($0.spoken)" } ?? "")" } ?? "CPU temperature unavailable")
         }
         if item != .temperature {
             descriptions.append(load.map { "whole-system CPU load \(Format.percent($0))" } ?? "CPU load unavailable")
